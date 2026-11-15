@@ -1,0 +1,308 @@
+package de.irondrax.officedrax
+
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.text.format.DateUtils
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.PopupMenu
+import android.widget.TextView
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: Prefs
+    private lateinit var recents: RecentStore
+    private lateinit var adapter: RecentAdapter
+    private lateinit var emptyText: TextView
+    private var filter: DocKind? = null
+
+    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            persistPermission(uri)
+            startActivity(EditorActivity.openIntent(this, uri))
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        setContentView(R.layout.activity_main)
+        prefs = Prefs(this)
+        recents = RecentStore(this)
+
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        toolbar.inflateMenu(R.menu.menu_main)
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_settings -> showSettings()
+                R.id.action_about -> showAbout()
+                R.id.action_clear_recent -> {
+                    recents.clear()
+                    refresh()
+                }
+            }
+            true
+        }
+
+        setupNewCard(R.id.newWord, DocKind.WORD)
+        setupNewCard(R.id.newCell, DocKind.CELL)
+        setupNewCard(R.id.newSlide, DocKind.SLIDE)
+
+        emptyText = findViewById(R.id.emptyText)
+        adapter = RecentAdapter()
+        findViewById<RecyclerView>(R.id.recentList).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.adapter
+        }
+
+        findViewById<ChipGroup>(R.id.filters).setOnCheckedStateChangeListener { _, ids ->
+            filter = when (ids.firstOrNull()) {
+                R.id.chipWord -> DocKind.WORD
+                R.id.chipCell -> DocKind.CELL
+                R.id.chipSlide -> DocKind.SLIDE
+                else -> null
+            }
+            refresh()
+        }
+
+        val fab = findViewById<ExtendedFloatingActionButton>(R.id.fabOpen)
+        fab.setOnClickListener { openDocument.launch(Formats.pickerMimeTypes) }
+
+        val appBar = findViewById<AppBarLayout>(R.id.appBar)
+        val scroll = findViewById<NestedScrollView>(R.id.scroll)
+        val fabMargin = resources.getDimensionPixelSize(R.dimen.fab_margin)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            appBar.updatePadding(top = bars.top, left = bars.left, right = bars.right)
+            scroll.updatePadding(left = bars.left, right = bars.right, bottom = bars.bottom)
+            fab.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = fabMargin + bars.bottom
+                rightMargin = fabMargin + bars.right
+            }
+            insets
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+
+    private fun setupNewCard(id: Int, kind: DocKind) {
+        val card = findViewById<View>(id)
+        card.findViewById<ImageView>(R.id.newIcon).setImageResource(kind.icon)
+        card.findViewById<ImageView>(R.id.newPlus).backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, kind.color))
+        card.findViewById<TextView>(R.id.newLabel).setText(kind.label)
+        card.findViewById<TextView>(R.id.newHint).setText(kind.hint)
+        card.contentDescription = getString(R.string.home_new) + ": " + getString(kind.label)
+        card.setOnClickListener { startActivity(EditorActivity.newIntent(this, kind)) }
+    }
+
+    private fun refresh() {
+        val items = recents.list().filter { filter == null || Formats.kindOf(it.name) == filter }
+        adapter.submit(items)
+        emptyText.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun persistPermission(uri: Uri) {
+        val rw = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            contentResolver.takePersistableUriPermission(uri, rw)
+        } catch (_: Exception) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun openRecent(doc: RecentDoc) {
+        val uri = Uri.parse(doc.uri)
+        lifecycleScope.launch {
+            val readable = withContext(Dispatchers.IO) {
+                try {
+                    contentResolver.openInputStream(uri)?.use { true } ?: false
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            if (readable) {
+                startActivity(EditorActivity.openIntent(this@MainActivity, uri))
+            } else {
+                recents.remove(doc.uri)
+                refresh()
+                MaterialAlertDialogBuilder(this@MainActivity)
+                    .setTitle(doc.name)
+                    .setMessage(R.string.recent_unavailable)
+                    .setPositiveButton(R.string.home_open) { _, _ -> openDocument.launch(Formats.pickerMimeTypes) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun shareRecent(doc: RecentDoc) {
+        val uri = Uri.parse(doc.uri)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(Formats.mimeOfExt(Formats.ext(doc.name)))
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(Intent.createChooser(send, doc.name))
+        } catch (e: Exception) {
+            Snackbar.make(findViewById(R.id.root), e.message ?: "", Snackbar.LENGTH_LONG).show()
+        }
+    }
+
+    // ---------------------------------------------------------------- Einstellungen
+
+    private fun showSettings() {
+        val view = if (prefs.desktopByDefault) R.string.settings_view_desktop else R.string.settings_view_mobile
+        val theme = if (prefs.editorFollowsSystemTheme) R.string.settings_theme_system else R.string.settings_theme_light
+        val items = arrayOf(
+            getString(R.string.settings_view) + "\n" + getString(view),
+            getString(R.string.settings_width) + "\n" + prefs.desktopWidth + " px",
+            getString(R.string.settings_theme) + "\n" + getString(theme),
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.menu_settings)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> chooseDefaultView()
+                    1 -> chooseDesktopWidth()
+                    2 -> chooseTheme()
+                }
+            }
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
+    private fun chooseDefaultView() {
+        val labels = arrayOf(getString(R.string.settings_view_mobile), getString(R.string.settings_view_desktop))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_view)
+            .setSingleChoiceItems(labels, if (prefs.desktopByDefault) 1 else 0) { d, which ->
+                prefs.desktopByDefault = which == 1
+                d.dismiss()
+                showSettings()
+            }
+            .show()
+    }
+
+    private fun chooseDesktopWidth() {
+        val widths = Prefs.DESKTOP_WIDTHS
+        val labels = widths.map { "$it px" + if (it == 1280) " (Standard)" else "" }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_width)
+            .setSingleChoiceItems(labels, widths.indexOf(prefs.desktopWidth).coerceAtLeast(0)) { d, which ->
+                prefs.desktopWidth = widths[which]
+                d.dismiss()
+                showSettings()
+            }
+            .show()
+    }
+
+    private fun chooseTheme() {
+        val labels = arrayOf(getString(R.string.settings_theme_light), getString(R.string.settings_theme_system))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_theme)
+            .setSingleChoiceItems(labels, if (prefs.editorFollowsSystemTheme) 1 else 0) { d, which ->
+                prefs.editorFollowsSystemTheme = which == 1
+                d.dismiss()
+                showSettings()
+            }
+            .show()
+    }
+
+    private fun showAbout() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.menu_about)
+            .setIcon(R.mipmap.ic_launcher)
+            .setMessage(getString(R.string.about_text, BuildConfig.VERSION_NAME))
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------- Liste
+
+    private inner class RecentAdapter : RecyclerView.Adapter<RecentAdapter.Holder>() {
+        private var items: List<RecentDoc> = emptyList()
+
+        fun submit(list: List<RecentDoc>) {
+            items = list
+            notifyDataSetChanged()
+        }
+
+        inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
+            val icon: ImageView = view.findViewById(R.id.recentIcon)
+            val name: TextView = view.findViewById(R.id.recentName)
+            val info: TextView = view.findViewById(R.id.recentInfo)
+            val more: ImageButton = view.findViewById(R.id.recentMore)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+            Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_recent, parent, false))
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val doc = items[position]
+            val kind = Formats.kindOf(doc.name)
+            holder.icon.setImageResource(kind?.icon ?: R.drawable.ic_kind_word)
+            holder.name.text = doc.name
+            val time = DateUtils.getRelativeTimeSpanString(
+                doc.lastOpened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+            )
+            holder.info.text = "$time · ${RecentStore.locationLabel(doc.authority)}"
+            holder.itemView.setOnClickListener { openRecent(doc) }
+            holder.more.setOnClickListener { anchor ->
+                val popup = PopupMenu(anchor.context, anchor)
+                popup.menu.add(0, 1, 0, R.string.recent_share)
+                popup.menu.add(0, 2, 1, R.string.recent_remove)
+                popup.setOnMenuItemClickListener {
+                    when (it.itemId) {
+                        1 -> shareRecent(doc)
+                        2 -> {
+                            recents.remove(doc.uri)
+                            refresh()
+                        }
+                    }
+                    true
+                }
+                popup.show()
+            }
+        }
+    }
+}

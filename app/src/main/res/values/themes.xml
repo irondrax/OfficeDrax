@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.OfficeDrax" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_light</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#DCE3F2</item>
+        <item name="colorOnPrimaryContainer">#13203A</item>
+        <item name="colorSecondary">@color/brand_light</item>
+        <item name="android:colorBackground">@color/surface_home</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.OfficeDrax.Editor" parent="Theme.OfficeDrax" />
+
+    <style name="Widget.OfficeDrax.Toolbar.Colored" parent="Widget.Material3.Toolbar">
+        <item name="titleTextColor">#FFFFFF</item>
+        <item name="subtitleTextColor">#E6FFFFFF</item>
+        <item name="android:theme">@style/ThemeOverlay.OfficeDrax.ColoredBar</item>
+    </style>
+
+    <style name="ThemeOverlay.OfficeDrax.ColoredBar" parent="ThemeOverlay.Material3.Dark.ActionBar">
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnSurfaceVariant">#FFFFFF</item>
+        <item name="colorControlNormal">#FFFFFF</item>
+    </style>
+</resources>

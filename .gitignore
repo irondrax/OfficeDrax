@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# Die Editor-Engine wird beim Build erzeugt (scripts/prepare-engine.sh)
+app/src/main/assets/www/
+.engine/

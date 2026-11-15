@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Markenfarbe und Farben der drei Dokumentarten (an Office/OnlyOffice angelehnt) -->
+    <color name="brand">#2F3E5C</color>
+    <color name="brand_light">#4A6491</color>
+    <color name="kind_word">#2B579A</color>
+    <color name="kind_cell">#217346</color>
+    <color name="kind_slide">#C43E1C</color>
+    <color name="launcher_bg">#2F3E5C</color>
+    <color name="surface_home">#F3F4F7</color>
+    <color name="editor_canvas">#F1F1F1</color>
+</resources>
