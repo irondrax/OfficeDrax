@@ -76,8 +76,6 @@
     });
   };
 
-  if (isEditorPage) installConfigHook();
-  if (isVendorFrame) installVendorTweaks();
 
   // ---------------------------------------------------------------- Editor-Konfiguration
 
@@ -174,7 +172,7 @@
   // ---------------------------------------------------------------- OnlyOffice-Oberfläche
 
   function installVendorTweaks() {
-    var css = desktop ? DESKTOP_CSS : MOBILE_CSS + DESKTOP_CSS;
+    var css = COMMON_CSS + '\n' + (desktop ? DESKTOP_CSS : MOBILE_CSS);
     // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher
     // dauerhaft sicherstellen und unwichtige Reiter zusätzlich per Skript ausblenden.
     var sheet = null;
@@ -235,8 +233,10 @@
   var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle'];
 
   // Gilt in beiden Ansichten.
+  var COMMON_CSS = '#left-menu { display: none !important; }';
+
+  // Nur Desktop-Ansicht.
   var DESKTOP_CSS = [
-    '#left-menu { display: none !important; }',
     // Ein Finger auf dem Dokument = unser Scrollen; Zwei-Finger-Zoom der Seite bleibt erlaubt.
     '#editor_sdk, #id_main_view, #ws-canvas-outer { touch-action: pinch-zoom !important; }',
   ].join('\n');
@@ -321,6 +321,7 @@
     var touches = {};
     var fling = 0;
     var lastTap = { t: 0, x: 0, y: 0 };
+    var owned = {}; // Zeiger-IDs, die zu einer OfficeDrax-Geste gehören
 
     function editor() {
       return window.Asc && window.Asc.editor;
@@ -439,6 +440,7 @@
         }
         stopFling();
         touches[e.pointerId] = point(e);
+        owned[e.pointerId] = true;
         var ids = Object.keys(touches);
         if (ids.length === 2) {
           // Zweiter Finger: in der mobilen Ansicht zoomen, in der Desktop-Ansicht dem Browser überlassen.
@@ -477,6 +479,7 @@
       function (e) {
         if (e.__officedrax || e.pointerType !== 'touch') return;
         if (touches[e.pointerId]) touches[e.pointerId] = point(e);
+        else if (owned[e.pointerId]) swallow(e);
         if (pinch) {
           var ids = Object.keys(touches);
           if (ids.length >= 2) {
@@ -524,12 +527,17 @@
     function end(e) {
       if (e.__officedrax || e.pointerType !== 'touch') return;
       delete touches[e.pointerId];
+      var wasOwned = owned[e.pointerId];
+      delete owned[e.pointerId];
       if (pinch) {
         if (Object.keys(touches).length < 2) pinch = null;
         swallow(e);
         return;
       }
-      if (!state || e.pointerId !== state.id) return;
+      if (!state || e.pointerId !== state.id) {
+        if (wasOwned) swallow(e);
+        return;
+      }
       swallow(e);
       clearTimeout(state.timer);
       var s = state;
@@ -638,4 +646,8 @@
       : null;
     return s;
   }
+
+  // Erst ganz am Ende starten – alle Konstanten oben müssen bereits definiert sein.
+  if (isEditorPage) installConfigHook();
+  if (isVendorFrame) installVendorTweaks();
 })();
