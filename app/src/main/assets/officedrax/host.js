@@ -98,8 +98,41 @@
     emit('opening', { name: name });
     var absolute = new URL(url, location.href).href;
     send('document:open-url', { url: absolute, fileName: name, readonly: !!readonly }, 600000)
-      .then(function (p) { emit('opened', { readonly: !!p.readonly }); })
+      .then(function (p) {
+        // "document:opened" kommt, sobald der Editor eingehängt ist – der Inhalt lädt
+        // dann noch. Erst melden, wenn das Dokument wirklich bedienbar ist.
+        return waitForContent(180000).then(function (ready) {
+          emit('opened', { readonly: !!p.readonly, ready: ready });
+        });
+      })
       .catch(function (e) { emit('openFailed', { message: errText(e) }); });
+  }
+
+  function vendorWindow() {
+    try {
+      var inner = frame.contentDocument.querySelector('iframe[name="frameEditor"]');
+      return inner && inner.contentWindow;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function waitForContent(timeoutMs) {
+    var start = Date.now();
+    return new Promise(function (resolve) {
+      (function check() {
+        var ready = false;
+        try {
+          var w = vendorWindow();
+          var api = w && w.Asc && w.Asc.editor;
+          ready = !!(api && api.isDocumentLoadComplete && api.isLoadFullApi !== false &&
+            !(api.isLongAction && api.isLongAction()));
+        } catch (e) {}
+        if (ready) return setTimeout(function () { resolve(true); }, 300);
+        if (Date.now() - start > timeoutMs) return resolve(false);
+        setTimeout(check, 250);
+      })();
+    });
   }
 
   function toBase64(bytes) {
@@ -166,8 +199,8 @@
     /** Zustand der Editor-Oberfläche (für den automatischen Test). */
     state: function () {
       try {
-        var inner = frame.contentDocument.querySelector('iframe[name="frameEditor"]');
-        var fn = inner && inner.contentWindow && inner.contentWindow.__officedraxState;
+        var w = vendorWindow();
+        var fn = w && w.__officedraxState;
         return fn ? fn() : { error: 'no-vendor-frame' };
       } catch (e) {
         return { error: String(e) };

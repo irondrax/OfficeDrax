@@ -147,7 +147,7 @@
       c.features = assign(c.features, { featuresTips: false });
       if (!desktop) {
         c.compactHeader = true;
-        c.compactToolbar = true;
+        c.compactToolbar = false; // true würde die Leiste ganz einklappen
         c.toolbarHideFileName = true;
         c.hideRulers = true;
         c.hideNotes = true;
@@ -175,13 +175,29 @@
 
   function installVendorTweaks() {
     var css = desktop ? DESKTOP_CSS : MOBILE_CSS + DESKTOP_CSS;
-    var style = document.createElement('style');
-    style.id = 'officedrax-style';
-    style.textContent = css;
-    (document.head || document.documentElement).appendChild(style);
-    document.addEventListener('DOMContentLoaded', function () {
-      if (!document.getElementById('officedrax-style')) document.head.appendChild(style);
-    });
+    // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher
+    // dauerhaft sicherstellen und unwichtige Reiter zusätzlich per Skript ausblenden.
+    function ensureStyle() {
+      if (!document.getElementById('officedrax-style')) {
+        var style = document.createElement('style');
+        style.id = 'officedrax-style';
+        style.textContent = css;
+        (document.head || document.documentElement).appendChild(style);
+      }
+      if (!desktop) {
+        var hide = ['review', 'draw', 'protect', 'plugins', 'links', 'forms', 'transit', 'animate', 'pivot', 'file'];
+        for (var i = 0; i < hide.length; i++) {
+          var tab = document.querySelector('a[data-tab="' + hide[i] + '"]');
+          var li = tab && tab.closest('li');
+          if (li && li.style.display !== 'none') li.style.setProperty('display', 'none', 'important');
+        }
+      }
+      var area = document.getElementById('area_id');
+      if (area && !area.hasAttribute('inputmode')) area.setAttribute('inputmode', 'none');
+    }
+    ensureStyle();
+    document.addEventListener('DOMContentLoaded', ensureStyle);
+    setInterval(ensureStyle, 700);
 
     if (!desktop) patchToolbarOverflow();
     installTouch();
@@ -292,7 +308,7 @@
       var a = editor();
       if (!a) return;
       try {
-        var ctrl = a.wb && a.wb.controller;
+        var ctrl = a.wb && (a.controller || a.wb.controller);
         if (ctrl && ctrl.vsbApi) {
           if (dy) ctrl.vsbApi.scrollByY(dy);
           if (dx && ctrl.hsbApi) ctrl.hsbApi.scrollByX(dx);
@@ -571,7 +587,8 @@
     var a = window.Asc && window.Asc.editor;
     var s = { y: null, zoom: null };
     try {
-      if (a && a.wb && a.wb.controller && a.wb.controller.vsbApi) s.y = a.wb.controller.vsbApi.scrollVCurrentY;
+      var ctrl = a && a.wb && (a.controller || a.wb.controller);
+      if (ctrl && ctrl.vsbApi) s.y = ctrl.vsbApi.scrollVCurrentY;
       else if (a && a.WordControl && a.WordControl.m_oScrollVerApi) s.y = a.WordControl.m_oScrollVerApi.scrollVCurrentY;
       s.zoom = window.__officedraxTouch ? window.__officedraxTouch.getZoom() : null;
     } catch (e) {}
