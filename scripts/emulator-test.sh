@@ -68,6 +68,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
     fi
     if echo "$log" | grep "state-after" | grep -q '\\"leftMenu\\":true'; then echo "Linke Leiste sichtbar ($TAG)"; status=1; fi
     if echo "$log" | grep "state-after" | grep -q '\\"moreButton\\":true'; then echo "Mehr-Knopf sichtbar ($TAG)"; status=1; fi
+    if echo "$log" | grep "state-after" | grep -q '\\"printButton\\":true'; then echo "Drucken-Knopf sichtbar ($TAG)"; status=1; fi
+    if echo "$log" | grep "state-after" | grep -q '\\"copyButton\\":true'; then echo "Kopieren-Knopf sichtbar ($TAG)"; status=1; fi
   fi
 done
 exit $status

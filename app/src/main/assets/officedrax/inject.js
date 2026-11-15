@@ -177,15 +177,43 @@
     var css = desktop ? DESKTOP_CSS : MOBILE_CSS + DESKTOP_CSS;
     // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher
     // dauerhaft sicherstellen und unwichtige Reiter zusätzlich per Skript ausblenden.
+    var sheet = null;
+    try {
+      sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+    } catch (e) {
+      sheet = null;
+    }
     function ensureStyle() {
-      if (!document.getElementById('officedrax-style')) {
+      try {
+        if (sheet && document.adoptedStyleSheets && document.adoptedStyleSheets.indexOf(sheet) < 0) {
+          document.adoptedStyleSheets = document.adoptedStyleSheets.concat([sheet]);
+        }
+      } catch (e) {}
+      var root = document.head || document.documentElement;
+      if (root && !document.getElementById('officedrax-style')) {
         var style = document.createElement('style');
         style.id = 'officedrax-style';
         style.textContent = css;
-        (document.head || document.documentElement).appendChild(style);
+        root.appendChild(style);
       }
       if (!desktop) {
-        var hide = ['review', 'draw', 'protect', 'plugins', 'links', 'forms', 'transit', 'animate', 'pivot', 'file'];
+        // Zusätzlich direkt an den Elementen setzen (unabhängig vom Stylesheet).
+        for (var h = 0; h < HIDE_IDS.length; h++) {
+          var el = document.getElementById(HIDE_IDS[h]);
+          if (el && el.style.display !== 'none') el.style.setProperty('display', 'none', 'important');
+        }
+        var arrows = document.querySelectorAll('.box-tabs .scroll, .tabs .scroll');
+        for (var j = 0; j < arrows.length; j++) arrows[j].style.setProperty('display', 'none', 'important');
+        var box = document.querySelector('.toolbar .box-controls');
+        if (box && box.style.overflowX !== 'auto') {
+          box.style.setProperty('overflow-x', 'auto', 'important');
+          box.style.setProperty('overflow-y', 'hidden', 'important');
+          box.style.setProperty('touch-action', 'pan-x');
+        }
+        var seps = document.querySelectorAll('.toolbar .box-controls .panel.static .separator');
+        for (var k = 0; k < seps.length; k++) seps[k].style.setProperty('display', 'none', 'important');
+        var hide =['review', 'draw', 'protect', 'plugins', 'links', 'forms', 'transit', 'animate', 'pivot', 'file'];
         for (var i = 0; i < hide.length; i++) {
           var tab = document.querySelector('a[data-tab="' + hide[i] + '"]');
           var li = tab && tab.closest('li');
@@ -203,6 +231,8 @@
     installTouch();
     window.__officedraxState = vendorState;
   }
+
+  var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle'];
 
   // Gilt in beiden Ansichten.
   var DESKTOP_CSS = [
@@ -597,6 +627,9 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.leftMenu = visible('#left-menu');
+    s.printButton = visible('#slot-btn-print');
+    s.copyButton = visible('#slot-btn-copy');
+    s.tabArrows = visible('.box-tabs .scroll.right') || visible('.tabs .scroll.right');
     s.moreButton = visible('.toolbar .more-box') || visible('.toolbar .slot-btn-more');
     var box = document.querySelector('.toolbar .box-controls');
     s.toolbarScroll = box ? box.scrollWidth + '/' + box.clientWidth : null;
