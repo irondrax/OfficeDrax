@@ -19,6 +19,11 @@
         <item name="android:theme">@style/ThemeOverlay.OfficeDrax.ColoredBar</item>
     </style>
 
+    <style name="TextAppearance.OfficeDrax.EditorTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
     <style name="ThemeOverlay.OfficeDrax.ColoredBar" parent="ThemeOverlay.Material3.Dark.ActionBar">
         <item name="colorOnSurface">#FFFFFF</item>
         <item name="colorOnSurfaceVariant">#FFFFFF</item>

@@ -821,12 +821,16 @@ class EditorActivity : AppCompatActivity() {
 
     private fun updateUi() {
         if (!::kind.isInitialized) return
-        toolbar.title = docName
-        val status = mutableListOf<String>()
-        if (dirty) status += getString(R.string.status_modified)
-        if (readOnly) status += getString(R.string.status_readonly)
-        if (desktop) status += getString(R.string.status_desktop)
-        toolbar.subtitle = status.joinToString(" · ").ifEmpty { null }
+        // Einzeilig: ● = ungespeicherte Änderungen, 🔒 = nur lesen
+        val prefix = (if (dirty) "● " else "") + (if (readOnly) "🔒 " else "")
+        toolbar.title = prefix + Formats.baseName(docName)
+        toolbar.subtitle = null
+        toolbar.contentDescription = buildString {
+            append(docName)
+            if (dirty) append(", ").append(getString(R.string.status_modified))
+            if (readOnly) append(", ").append(getString(R.string.status_readonly))
+            if (desktop) append(", ").append(getString(R.string.status_desktop))
+        }
 
         val menu = toolbar.menu
         menu.findItem(R.id.action_toggle_view)?.apply {
@@ -897,6 +901,11 @@ class EditorActivity : AppCompatActivity() {
             when (autotestStage) {
                 0 -> {
                     Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST opened $docName desktop=$desktop")
+                    // Oberfläche & Wischen prüfen: das Testskript wischt nach "state-before".
+                    logEditorState("state-before")
+                    delay(9000)
+                    logEditorState("state-after")
+                    delay(500)
                     autotestStage = 1
                     requestExport("pdf", "autotest", "autotest-pdf")
                 }
@@ -905,6 +914,13 @@ class EditorActivity : AppCompatActivity() {
                     Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST DONE")
                 }
             }
+        }
+    }
+
+    private fun logEditorState(label: String) {
+        if (rendererDead) return
+        webView.evaluateJavascript("window.OfficeDrax&&OfficeDrax.state?JSON.stringify(OfficeDrax.state()):'null'") {
+            Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST $label $it")
         }
     }
 

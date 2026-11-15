@@ -26,10 +26,16 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
     --es $PKG.NEW_KIND $KIND --es $PKG.AUTOTEST $MODE >/dev/null
   result=TIMEOUT
   shot_mobile=0
+  swiped=0
   for i in $(seq 1 150); do
     sleep 2
     log=$(adb logcat -d -s OfficeDraxTest:*)
-    if [ $shot_mobile = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST opened"; then
+    if [ $swiped = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-before"; then
+      # Mit dem Finger nach oben wischen (Dokument soll nach unten scrollen).
+      adb shell input swipe 540 1750 540 950 350
+      swiped=1
+    fi
+    if [ $shot_mobile = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-after"; then
       adb exec-out screencap -p > "$OUT/$TAG-mobile.png"
       shot_mobile=1
     fi
@@ -52,5 +58,16 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
   if [ "$result" != DONE ] || [ "$pdf_ok" = 0 ] || [ "$native_ok" = 0 ]; then status=1; fi
   # Mit Inhalt muss das PDF Text und eingebettete Schriften enthalten.
   if [ "$MODE" = fixture ] && [ "${pdf_bytes:-0}" -lt 15000 ]; then echo "PDF zu klein für $TAG"; status=1; fi
+  # Wischen muss das Dokument verschieben; linke Leiste und „Mehr“-Knopf dürfen nicht sichtbar sein.
+  before_y=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"y\\":\([0-9.]*\).*/\1/p' | head -1)
+  after_y=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"y\\":\([0-9.]*\).*/\1/p' | head -1)
+  echo "CHECK $TAG scroll ${before_y:-?} -> ${after_y:-?}"
+  if [ "$MODE" = fixture ]; then
+    if [ -z "$after_y" ] || [ -z "$before_y" ] || ! awk "BEGIN{exit !($after_y > $before_y)}"; then
+      echo "Wischen hat nicht gescrollt ($TAG)"; status=1
+    fi
+    if echo "$log" | grep "state-after" | grep -q '\\"leftMenu\\":true'; then echo "Linke Leiste sichtbar ($TAG)"; status=1; fi
+    if echo "$log" | grep "state-after" | grep -q '\\"moreButton\\":true'; then echo "Mehr-Knopf sichtbar ($TAG)"; status=1; fi
+  fi
 done
 exit $status

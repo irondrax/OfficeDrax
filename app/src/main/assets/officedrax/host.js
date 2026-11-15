@@ -163,6 +163,17 @@
       }
     },
 
+    /** Zustand der Editor-Oberfläche (für den automatischen Test). */
+    state: function () {
+      try {
+        var inner = frame.contentDocument.querySelector('iframe[name="frameEditor"]');
+        var fn = inner && inner.contentWindow && inner.contentWindow.__officedraxState;
+        return fn ? fn() : { error: 'no-vendor-frame' };
+      } catch (e) {
+        return { error: String(e) };
+      }
+    },
+
     /** Downloads aus dem Editor (Datei › Herunterladen als …) – siehe inject.js. */
     deliverDownload: function (blob, name) {
       var id = 'dl-' + ++seq;

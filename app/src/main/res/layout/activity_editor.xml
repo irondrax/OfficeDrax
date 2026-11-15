@@ -17,9 +17,12 @@
             android:id="@+id/toolbar"
             style="@style/Widget.OfficeDrax.Toolbar.Colored"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize"
+            android:layout_height="48dp"
+            android:minHeight="48dp"
+            app:contentInsetStartWithNavigation="0dp"
             app:navigationContentDescription="@string/action_close"
-            app:navigationIcon="@drawable/ic_arrow_back" />
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:titleTextAppearance="@style/TextAppearance.OfficeDrax.EditorTitle" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/progress"

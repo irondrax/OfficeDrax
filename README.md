@@ -40,6 +40,11 @@ Updates lassen sich einfach darüber installieren (gleicher Signaturschlüssel).
   - 💾 **Speichern** – schreibt in die Originaldatei zurück (DOC/XLS/PPT werden als DOCX/XLSX/PPTX gespeichert).
   - 📄 **Als PDF speichern**
   - ⋮ Speichern unter …, Als PDF teilen, Datei teilen, Drucken, Nur lesen, Zoom (Desktop-Ansicht)
+- **Fingergesten im Dokument:** Wischen = scrollen (mit Schwung), Tippen = Cursor setzen,
+  zweimal Tippen = Wort markieren (in Tabellen: Zelle bearbeiten), lange drücken = Kontextmenü
+  (Kopieren, Einfügen …), lange drücken und ziehen = markieren, zwei Finger = zoomen.
+- **Mobile Ansicht:** schlanke Werkzeugleiste ohne Seitenleiste und ohne „Mehr“-Menü – die
+  Leiste lässt sich mit dem Finger seitlich verschieben. Die Tastatur erscheint nur beim Tippen ins Dokument.
 - **Einstellungen** (Startseite ⋮): Standardansicht (Mobil/Desktop), Breite der Desktop-Ansicht
   (1024–1920 px), Editor-Design (hell oder wie System).
 
