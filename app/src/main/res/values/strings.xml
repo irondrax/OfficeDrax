@@ -33,20 +33,13 @@
     <string name="action_share_pdf">Als PDF teilen</string>
     <string name="action_share">Datei teilen</string>
     <string name="action_print">Drucken</string>
-    <string name="action_view_desktop">Desktop-Ansicht</string>
-    <string name="action_view_mobile">Mobile Ansicht</string>
     <string name="action_read_mode">Nur lesen</string>
-    <string name="action_zoom_in">Vergrößern</string>
-    <string name="action_zoom_out">Verkleinern</string>
-    <string name="action_zoom_fit">Ganze Seite einpassen</string>
     <string name="action_close">Schließen</string>
 
     <string name="loading_engine">Editor wird gestartet …</string>
     <string name="loading_document">Dokument wird geladen …</string>
-    <string name="loading_view">Ansicht wird gewechselt …</string>
     <string name="status_modified">Ungespeicherte Änderungen</string>
     <string name="status_readonly">Nur lesen</string>
-    <string name="status_desktop">Desktop-Ansicht</string>
 
     <string name="saving">Wird gespeichert …</string>
     <string name="exporting_pdf">PDF wird erstellt …</string>
@@ -68,10 +61,6 @@
 
     <string name="save_as_title">Speichern unter – Format wählen</string>
 
-    <string name="settings_view">Standardansicht beim Öffnen</string>
-    <string name="settings_view_mobile">Mobil (an den Bildschirm angepasst)</string>
-    <string name="settings_view_desktop">Desktop (wie am PC)</string>
-    <string name="settings_width">Breite der Desktop-Ansicht</string>
     <string name="settings_theme">Editor-Design</string>
     <string name="settings_theme_light">Hell (originalgetreu)</string>
     <string name="settings_theme_system">Wie System (hell/dunkel)</string>

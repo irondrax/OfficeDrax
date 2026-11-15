@@ -2,11 +2,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_toggle_view"
-        android:icon="@drawable/ic_desktop"
-        android:title="@string/action_view_desktop"
-        app:showAsAction="always" />
-    <item
         android:id="@+id/action_save"
         android:icon="@drawable/ic_save"
         android:title="@string/action_save"
@@ -36,20 +31,5 @@
         android:id="@+id/action_read_mode"
         android:checkable="true"
         android:title="@string/action_read_mode"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_zoom_in"
-        android:title="@string/action_zoom_in"
-        android:visible="false"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_zoom_out"
-        android:title="@string/action_zoom_out"
-        android:visible="false"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_zoom_fit"
-        android:title="@string/action_zoom_fit"
-        android:visible="false"
         app:showAsAction="never" />
 </menu>

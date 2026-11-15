@@ -45,7 +45,6 @@ class AppServer(private val context: Context) {
         return try {
             when {
                 path.startsWith("/__doc/") -> serveDoc(path.removePrefix("/__doc/"))
-                path == "/officedrax/host.html" -> serveHost(url)
                 path.startsWith("/officedrax/") -> serveAsset("officedrax/" + path.removePrefix("/officedrax/"))
                 else -> serveWww(path)
             }
@@ -74,21 +73,6 @@ class AppServer(private val context: Context) {
     private fun serveAsset(assetPath: String): WebResourceResponse {
         val stream = openAsset(assetPath) ?: return status(404, "Not Found")
         return ok(mimeFor(assetPath), stream)
-    }
-
-    /** Host-Seite mit passender Viewport-Einstellung (mobil oder Desktop-Breite). */
-    private fun serveHost(url: Uri): WebResourceResponse {
-        val desktop = url.getQueryParameter("mode") == "desktop"
-        val width = url.getQueryParameter("w")?.toIntOrNull()?.coerceIn(800, 3840) ?: 1280
-        val viewport = if (desktop) {
-            "width=$width, minimum-scale=0.1, maximum-scale=6, user-scalable=yes"
-        } else {
-            "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
-        }
-        val html = context.assets.open("officedrax/host.html").bufferedReader().use { it.readText() }
-            .replace("{{VIEWPORT}}", viewport)
-            .replace("{{MODE}}", if (desktop) "desktop" else "mobile")
-        return ok("text/html", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
     }
 
     private fun serveDoc(id: String): WebResourceResponse {

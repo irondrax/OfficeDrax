@@ -5,10 +5,12 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.PopupMenu
@@ -43,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: RecentAdapter
     private lateinit var emptyText: TextView
     private var filter: DocKind? = null
+    private var webViewWarmed = false
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -117,6 +120,23 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        prewarmWebView()
+    }
+
+    /**
+     * Startet die WebView-Engine schon im Leerlauf des Startbildschirms, damit das
+     * erste Dokument nicht auf deren Initialisierung warten muss.
+     */
+    private fun prewarmWebView() {
+        if (webViewWarmed) return
+        webViewWarmed = true
+        Looper.myQueue().addIdleHandler {
+            try {
+                WebView(applicationContext).destroy()
+            } catch (_: Exception) {
+            }
+            false
+        }
     }
 
     private fun setupNewCard(id: Int, kind: DocKind) {
@@ -189,60 +209,14 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Einstellungen
 
     private fun showSettings() {
-        val view = if (prefs.desktopByDefault) R.string.settings_view_desktop else R.string.settings_view_mobile
-        val theme = if (prefs.editorFollowsSystemTheme) R.string.settings_theme_system else R.string.settings_theme_light
-        val items = arrayOf(
-            getString(R.string.settings_view) + "\n" + getString(view),
-            getString(R.string.settings_width) + "\n" + prefs.desktopWidth + " px",
-            getString(R.string.settings_theme) + "\n" + getString(theme),
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.menu_settings)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> chooseDefaultView()
-                    1 -> chooseDesktopWidth()
-                    2 -> chooseTheme()
-                }
-            }
-            .setPositiveButton(R.string.ok, null)
-            .show()
-    }
-
-    private fun chooseDefaultView() {
-        val labels = arrayOf(getString(R.string.settings_view_mobile), getString(R.string.settings_view_desktop))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_view)
-            .setSingleChoiceItems(labels, if (prefs.desktopByDefault) 1 else 0) { d, which ->
-                prefs.desktopByDefault = which == 1
-                d.dismiss()
-                showSettings()
-            }
-            .show()
-    }
-
-    private fun chooseDesktopWidth() {
-        val widths = Prefs.DESKTOP_WIDTHS
-        val labels = widths.map { "$it px" + if (it == 1280) " (Standard)" else "" }.toTypedArray()
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_width)
-            .setSingleChoiceItems(labels, widths.indexOf(prefs.desktopWidth).coerceAtLeast(0)) { d, which ->
-                prefs.desktopWidth = widths[which]
-                d.dismiss()
-                showSettings()
-            }
-            .show()
-    }
-
-    private fun chooseTheme() {
         val labels = arrayOf(getString(R.string.settings_theme_light), getString(R.string.settings_theme_system))
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings_theme)
             .setSingleChoiceItems(labels, if (prefs.editorFollowsSystemTheme) 1 else 0) { d, which ->
                 prefs.editorFollowsSystemTheme = which == 1
                 d.dismiss()
-                showSettings()
             }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 

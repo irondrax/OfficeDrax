@@ -11,42 +11,31 @@
   if (window.__officedraxInjected) return;
   window.__officedraxInjected = true;
 
-  var params = (function () {
-    try {
-      return new URLSearchParams(window.top.location.search);
-    } catch (e) {
-      return new URLSearchParams('');
-    }
-  })();
-  var desktop = params.get('mode') === 'desktop';
   var isVendorFrame = window.name === 'frameEditor';
   var isEditorPage = !isVendorFrame && window.top !== window && /^\/editor/.test(location.pathname);
+  // Art des Editors im OnlyOffice-Frame: word | cell | slide
+  var kind = /spreadsheeteditor/.test(location.pathname)
+    ? 'cell'
+    : /presentationeditor/.test(location.pathname)
+      ? 'slide'
+      : 'word';
 
   // ---------------------------------------------------------------- überall
 
   // Kein Service Worker: Die Engine liegt bereits vollständig in der App.
+  // Die Schnittstelle wird ganz entfernt – sonst wartet der Editor bei jedem
+  // Öffnen 15 Sekunden darauf, dass ein Service Worker die Seite übernimmt.
   try {
-    if (window.ServiceWorkerContainer && ServiceWorkerContainer.prototype) {
-      ServiceWorkerContainer.prototype.register = function () {
-        return new Promise(function () {});
-      };
+    delete Navigator.prototype.serviceWorker;
+    if ('serviceWorker' in navigator) {
+      Object.defineProperty(Navigator.prototype, 'serviceWorker', {
+        configurable: true,
+        get: function () {
+          return undefined;
+        },
+      });
     }
   } catch (e) {}
-
-  // Desktop-Ansicht: als Maus-/Desktop-Gerät melden (volle Oberfläche).
-  if (desktop && typeof window.matchMedia === 'function') {
-    var nativeMatchMedia = window.matchMedia.bind(window);
-    window.matchMedia = function (query) {
-      var q = String(query);
-      if (/\(\s*(any-)?pointer\s*:\s*coarse\s*\)/i.test(q) || /\(\s*(any-)?hover\s*:\s*none\s*\)/i.test(q)) {
-        return nativeMatchMedia('(min-width: 100000px)');
-      }
-      if (/\(\s*(any-)?pointer\s*:\s*fine\s*\)/i.test(q) || /\(\s*(any-)?hover\s*:\s*hover\s*\)/i.test(q)) {
-        return nativeMatchMedia('(min-width: 0px)');
-      }
-      return nativeMatchMedia(query);
-    };
-  }
 
   // Downloads des Editors (Datei › Herunterladen als …) an die App geben.
   window.showSaveFilePicker = function (options) {
@@ -139,30 +128,28 @@
       var type = config.documentType;
       var c = (config.editorConfig.customization = config.editorConfig.customization || {});
       var layout = (c.layout = c.layout && typeof c.layout === 'object' ? c.layout : {});
-      // Linke Seitenleiste wird nie gebraucht (Suche sitzt oben im Kopf).
-      layout.leftMenu = false;
-      layout.rightMenu = desktop ? layout.rightMenu : false;
+      layout.leftMenu = false; // Suche sitzt oben im Kopf
+      layout.rightMenu = false;
       c.features = assign(c.features, { featuresTips: false });
-      if (!desktop) {
-        c.compactHeader = true;
-        c.compactToolbar = false; // true würde die Leiste ganz einklappen
-        c.toolbarHideFileName = true;
-        c.hideRulers = true;
-        c.hideNotes = true;
-        layout.header = { users: false, save: false, editMode: false, user: false };
-        layout.statusBar = { textLang: false, docLang: false, actionStatus: false };
-        layout.toolbar = {
-          file: false,
-          home: { mailmerge: false },
-          collaboration: false,
-          protect: false,
-          plugins: false,
-          draw: false,
-          references: false,
-          save: false,
-          view: type === 'cell' ? true : false,
-        };
-      }
+      c.compactHeader = true;
+      c.compactToolbar = false; // true würde die Leiste ganz einklappen
+      c.toolbarHideFileName = true;
+      c.hideRulers = true;
+      c.hideNotes = true;
+      layout.header = { users: false, save: false, editMode: false, user: false };
+      // Untere Leiste: nur in Tabellen bleibt sie (Blattregister), siehe CSS unten.
+      layout.statusBar = type === 'cell' ? { textLang: false, docLang: false, actionStatus: false } : false;
+      layout.toolbar = {
+        file: false,
+        home: { mailmerge: false },
+        collaboration: false,
+        protect: false,
+        plugins: false,
+        draw: false,
+        references: true,
+        save: false,
+        view: type === 'word' ? { navigation: false } : true,
+      };
     } catch (e) {
       console.warn('[OfficeDrax] Konfiguration nicht angepasst', e);
     }
@@ -171,16 +158,51 @@
 
   // ---------------------------------------------------------------- OnlyOffice-Oberfläche
 
+  // Knöpfe, die es in der App-Leiste bzw. im Kontextmenü (lange drücken) gibt.
+  var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle'];
+  // Schalter im Reiter „Ansicht“, die auf dem Handy nichts bringen oder die Oberfläche zerlegen würden.
+  var HIDE_VIEW_IDS = [
+    'slot-btn-interface-theme', 'slot-btn-dark-document', 'slot-chk-toolbar', 'slot-chk-rulers', 'slot-chk-statusbar',
+    'slot-chk-leftmenu', 'slot-chk-rightmenu', 'slot-btn-macros', 'slot-btn-macro-start', 'slot-btn-macro-pause',
+  ];
+  // Reiter, die auf dem Handy nicht gebraucht werden.
+  var HIDE_TABS = ['file', 'review', 'draw', 'protect', 'plugins', 'forms', 'pivot'];
+
+  var CSS = [
+    '#left-menu { display: none !important; }',
+    '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
+    '#slot-btn-select-all, #slot-btn-selectall { display: none !important; }',
+    '.toolbar .box-controls .panel.static .separator { display: none !important; }',
+    HIDE_VIEW_IDS.map(function (id) { return '#' + id; }).join(', ') + ' { display: none !important; }',
+    // Werkzeugleiste mit dem Finger seitlich verschieben statt „Mehr“-Menü.
+    '.toolbar .box-controls { overflow-x: auto !important; overflow-y: hidden !important; touch-action: pan-x;',
+    '  scrollbar-width: none; -webkit-overflow-scrolling: touch; }',
+    '.toolbar .box-controls::-webkit-scrollbar { display: none; }',
+    '.toolbar .box-controls > .box-panels { overflow: visible !important; flex: 0 0 auto !important; }',
+    '.toolbar .box-panels > .panel.active { width: max-content !important; flex-wrap: nowrap !important; }',
+    '.toolbar .more-box, .toolbar .slot-btn-more, .toolbar .btn-slot.slot-btn-more { display: none !important; }',
+    // Reiter wischbar, Pfeile weg.
+    '.toolbar .box-tabs ul, .box-tabs > ul, .tabs > ul { overflow-x: auto !important; scrollbar-width: none; touch-action: pan-x; }',
+    '.tabs > ul::-webkit-scrollbar { display: none; }',
+    '.toolbar .box-tabs .scroll, .box-tabs .scroll { display: none !important; }',
+    // Tabellen: von der unteren Leiste bleiben nur die Blattregister.
+    '#status-zoom-box, #status-action, #status-number-of-sheet { display: none !important; }',
+    // Gesten auf dem Dokument übernimmt OfficeDrax vollständig (inkl. Zoom).
+    '#editor_sdk, #id_main_view, #ws-canvas-outer { touch-action: none !important; }',
+  ].join('\n');
+
   function installVendorTweaks() {
-    var css = COMMON_CSS + '\n' + (desktop ? DESKTOP_CSS : MOBILE_CSS);
-    // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher
-    // dauerhaft sicherstellen und unwichtige Reiter zusätzlich per Skript ausblenden.
+    // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher dauerhaft
+    // sicherstellen und die wichtigsten Regeln zusätzlich direkt an den Elementen setzen.
     var sheet = null;
     try {
       sheet = new CSSStyleSheet();
-      sheet.replaceSync(css);
+      sheet.replaceSync(CSS);
     } catch (e) {
       sheet = null;
+    }
+    function hide(el) {
+      if (el && el.style.display !== 'none') el.style.setProperty('display', 'none', 'important');
     }
     function ensureStyle() {
       try {
@@ -192,92 +214,52 @@
       if (root && !document.getElementById('officedrax-style')) {
         var style = document.createElement('style');
         style.id = 'officedrax-style';
-        style.textContent = css;
+        style.textContent = CSS;
         root.appendChild(style);
       }
-      if (!desktop) {
-        // Zusätzlich direkt an den Elementen setzen (unabhängig vom Stylesheet).
-        for (var h = 0; h < HIDE_IDS.length; h++) {
-          var el = document.getElementById(HIDE_IDS[h]);
-          if (el && el.style.display !== 'none') el.style.setProperty('display', 'none', 'important');
-        }
-        var arrows = document.querySelectorAll('.box-tabs .scroll, .tabs .scroll');
-        for (var j = 0; j < arrows.length; j++) arrows[j].style.setProperty('display', 'none', 'important');
-        var box = document.querySelector('.toolbar .box-controls');
-        if (box && box.style.overflowX !== 'auto') {
-          box.style.setProperty('overflow-x', 'auto', 'important');
-          box.style.setProperty('overflow-y', 'hidden', 'important');
-          box.style.setProperty('touch-action', 'pan-x');
-        }
-        // Gruppen, deren Knöpfe alle ausgeblendet sind, ganz entfernen (keine Lücke).
-        var groups = document.querySelectorAll('.toolbar .box-controls .panel.static .group');
-        for (var g = 0; g < groups.length; g++) {
-          var slots = groups[g].querySelectorAll('.btn-slot');
-          var allHidden = slots.length > 0;
-          for (var q = 0; q < slots.length && allHidden; q++) {
-            if (HIDE_IDS.indexOf(slots[q].id) < 0) allHidden = false;
-          }
-          if (allHidden && groups[g].style.display !== 'none') groups[g].style.setProperty('display', 'none', 'important');
-        }
-        var seps = document.querySelectorAll('.toolbar .box-controls .panel.static .separator');
-        for (var k = 0; k < seps.length; k++) seps[k].style.setProperty('display', 'none', 'important');
-        var hide =['review', 'draw', 'protect', 'plugins', 'links', 'forms', 'transit', 'animate', 'pivot', 'file'];
-        for (var i = 0; i < hide.length; i++) {
-          var tab = document.querySelector('a[data-tab="' + hide[i] + '"]');
-          var li = tab && tab.closest('li');
-          if (li && li.style.display !== 'none') li.style.setProperty('display', 'none', 'important');
-        }
+      var i;
+      for (i = 0; i < HIDE_IDS.length; i++) hide(document.getElementById(HIDE_IDS[i]));
+      for (i = 0; i < HIDE_VIEW_IDS.length; i++) hide(document.getElementById(HIDE_VIEW_IDS[i]));
+      var arrows = document.querySelectorAll('.box-tabs .scroll, .tabs .scroll');
+      for (i = 0; i < arrows.length; i++) hide(arrows[i]);
+      var box = document.querySelector('.toolbar .box-controls');
+      if (box && box.style.overflowX !== 'auto') {
+        box.style.setProperty('overflow-x', 'auto', 'important');
+        box.style.setProperty('overflow-y', 'hidden', 'important');
+        box.style.setProperty('touch-action', 'pan-x');
       }
+      // Gruppen, deren Knöpfe alle ausgeblendet sind, ganz entfernen (keine Lücke).
+      var groups = document.querySelectorAll('.toolbar .box-controls .panel.static .group');
+      for (i = 0; i < groups.length; i++) {
+        var slots = groups[i].querySelectorAll('.btn-slot');
+        var allHidden = slots.length > 0;
+        for (var q = 0; q < slots.length && allHidden; q++) {
+          if (HIDE_IDS.indexOf(slots[q].id) < 0) allHidden = false;
+        }
+        if (allHidden) hide(groups[i]);
+      }
+      var seps = document.querySelectorAll('.toolbar .box-controls .panel.static .separator');
+      for (i = 0; i < seps.length; i++) hide(seps[i]);
+      for (i = 0; i < HIDE_TABS.length; i++) {
+        var tab = document.querySelector('a[data-tab="' + HIDE_TABS[i] + '"]');
+        hide(tab && tab.closest('li'));
+      }
+      // Tastatur nur gezielt zeigen: nicht fürs Dokument (bis getippt wird) und nicht für die Schriftliste.
       var area = document.getElementById('area_id');
       if (area && !area.hasAttribute('inputmode')) area.setAttribute('inputmode', 'none');
+      var fontName = document.querySelector('#slot-field-fontname input');
+      if (fontName && fontName.getAttribute('inputmode') !== 'none') fontName.setAttribute('inputmode', 'none');
+      var fontSize = document.querySelector('#slot-field-fontsize input');
+      if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
     setInterval(ensureStyle, 700);
 
-    if (!desktop) patchToolbarOverflow();
+    patchToolbarOverflow();
     installTouch();
     window.__officedraxState = vendorState;
   }
-
-  var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle'];
-
-  // Gilt in beiden Ansichten.
-  var COMMON_CSS = '#left-menu { display: none !important; }';
-
-  // Nur Desktop-Ansicht.
-  var DESKTOP_CSS = [
-    // Ein Finger auf dem Dokument = unser Scrollen; Zwei-Finger-Zoom der Seite bleibt erlaubt.
-    '#editor_sdk, #id_main_view, #ws-canvas-outer { touch-action: pinch-zoom !important; }',
-  ].join('\n');
-
-  // Nur mobile Ansicht: schlanke, wischbare Werkzeugleiste ohne „Mehr“-Menü.
-  var MOBILE_CSS = [
-    // Selten gebrauchte Knöpfe der festen Gruppe (Speichern/Drucken/Kopieren … gibt es in der App-Leiste
-    // bzw. im Kontextmenü per langem Drücken).
-    '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
-    '#slot-btn-select-all, #slot-btn-selectall { display: none !important; }',
-    '.toolbar .box-controls .panel.static .separator { display: none !important; }',
-    // Werkzeugleiste mit dem Finger seitlich verschieben statt „Mehr“-Menü.
-    '.toolbar .box-controls { overflow-x: auto !important; overflow-y: hidden !important; touch-action: pan-x;',
-    '  scrollbar-width: none; -webkit-overflow-scrolling: touch; }',
-    '.toolbar .box-controls::-webkit-scrollbar { display: none; }',
-    '.toolbar .box-controls > .box-panels { overflow: visible !important; flex: 0 0 auto !important; }',
-    '.toolbar .box-panels > .panel.active { width: max-content !important; flex-wrap: nowrap !important; }',
-    '.toolbar .more-box, .toolbar .slot-btn-more, .toolbar .btn-slot.slot-btn-more { display: none !important; }',
-    // Reiter wischbar, Pfeile weg.
-    '.toolbar .box-tabs ul, .box-tabs > ul { overflow-x: auto !important; scrollbar-width: none; touch-action: pan-x; }',
-    '.toolbar .box-tabs .scroll, .box-tabs .scroll { display: none !important; }',
-    // Unwichtige Reiter ausblenden.
-    'li:has(> a[data-tab="review"]), li:has(> a[data-tab="draw"]), li:has(> a[data-tab="protect"]),',
-    'li:has(> a[data-tab="plugins"]), li:has(> a[data-tab="links"]), li:has(> a[data-tab="forms"]),',
-    'li:has(> a[data-tab="transit"]), li:has(> a[data-tab="animate"]), li:has(> a[data-tab="pivot"]),',
-    'li:has(> a[data-tab="file"]) { display: none !important; }',
-    // Bildlaufleisten schmaler (Scrollen geht per Finger).
-    '#id_vertical_scroll, #id_horizontal_scroll { opacity: 0.6; }',
-    // Gesten auf dem Dokument übernimmt OfficeDrax vollständig (inkl. Zoom).
-    '#editor_sdk, #id_main_view, #ws-canvas-outer { touch-action: none !important; }',
-  ].join('\n');
 
   /** Schaltet die „Mehr“-Logik von OnlyOffice ab, sobald die Oberfläche geladen ist. */
   function patchToolbarOverflow() {
@@ -326,6 +308,7 @@
   function installTouch() {
     var MOVE_SLOP = 10;
     var LONG_PRESS_MS = 450;
+    var ZOOM_RANGE = { word: [25, 400], slide: [15, 400], cell: [50, 300] }[kind];
     var state = null;
     var pinch = null;
     var touches = {};
@@ -345,21 +328,20 @@
       return !!target.closest('#id_main_view, #id_viewer, #ws-canvas-outer, #editor_sdk');
     }
 
-    function scrollBy(dx, dy) {
+    function scrollApis() {
       var a = editor();
-      if (!a) return;
+      if (!a) return {};
+      var ctrl = a.wb && (a.controller || a.wb.controller);
+      if (ctrl && ctrl.vsbApi) return { v: ctrl.vsbApi, h: ctrl.hsbApi };
+      var w = a.WordControl;
+      return w ? { v: w.m_oScrollVerApi, h: w.m_oScrollHorApi } : {};
+    }
+
+    function scrollBy(dx, dy) {
       try {
-        var ctrl = a.wb && (a.controller || a.wb.controller);
-        if (ctrl && ctrl.vsbApi) {
-          if (dy) ctrl.vsbApi.scrollByY(dy);
-          if (dx && ctrl.hsbApi) ctrl.hsbApi.scrollByX(dx);
-          return;
-        }
-        var w = a.WordControl;
-        if (w) {
-          if (dy && w.m_oScrollVerApi) w.m_oScrollVerApi.scrollByY(dy);
-          if (dx && w.m_oScrollHorApi) w.m_oScrollHorApi.scrollByX(dx);
-        }
+        var s = scrollApis();
+        if (dy && s.v) s.v.scrollByY(dy);
+        if (dx && s.h) s.h.scrollByX(dx);
       } catch (e) {}
     }
 
@@ -376,12 +358,148 @@
     function setZoom(percent) {
       var a = editor();
       if (!a) return;
-      var p = Math.max(25, Math.min(400, Math.round(percent)));
+      var p = Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], Math.round(percent)));
       try {
         if (a.wb && a.asc_setZoom) a.asc_setZoom(p / 100);
         else if (a.zoom) a.zoom(p);
       } catch (e) {}
     }
+
+    // ---- Zoomen mit zwei Fingern ------------------------------------------------
+    //
+    // Während der Geste wird nur das fertige Bild per GPU skaliert (flüssig, ohne
+    // Neuberechnung). Erst beim Loslassen rechnet der Editor einmal scharf neu.
+
+    function zoomSurface() {
+      return document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : 'id_main_view') ||
+        document.getElementById('editor_sdk');
+    }
+
+    function beginPinch(a, b) {
+      var el = zoomSurface();
+      if (!el) return;
+      var rect = el.getBoundingClientRect();
+      var fx = (a.clientX + b.clientX) / 2 - rect.left;
+      var fy = (a.clientY + b.clientY) / 2 - rect.top;
+      if (kind === 'cell') {
+        fx = 0; // Tabellen behalten die linke obere Zelle – dorthin skalieren, dann springt nichts.
+        fy = 0;
+      } else if (kind === 'slide') {
+        fx = rect.width / 2; // Folien bleiben zentriert
+        fy = rect.height / 2;
+      }
+      var zoom = getZoom();
+      pinch = {
+        el: el,
+        fx: fx,
+        fy: fy,
+        dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+        zoom: zoom,
+        min: ZOOM_RANGE[0] / zoom,
+        max: ZOOM_RANGE[1] / zoom,
+        ratio: 1,
+        raf: 0,
+      };
+      el.style.transformOrigin = fx + 'px ' + fy + 'px';
+      el.style.willChange = 'transform';
+    }
+
+    function movePinch(a, b) {
+      if (!pinch) return;
+      var r = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.dist;
+      pinch.ratio = Math.max(pinch.min, Math.min(pinch.max, r));
+      if (!pinch.raf) {
+        pinch.raf = requestAnimationFrame(function () {
+          if (!pinch) return;
+          pinch.raf = 0;
+          pinch.el.style.transform = 'scale(' + pinch.ratio.toFixed(4) + ')';
+        });
+      }
+    }
+
+    /** Merkt sich vor dem Zoomen, welche Stelle des Dokuments unter den Fingern liegt. */
+    function captureAnchor(p) {
+      var a = editor();
+      try {
+        if (kind === 'word') {
+          var d = a.WordControl.m_oDrawingDocument;
+          for (var i = d.m_lDrawingFirst; i <= d.m_lDrawingEnd; i++) {
+            var r = d.m_arrPages[i] && d.m_arrPages[i].drawingPage;
+            if (!r) continue;
+            // Seite unter dem Fokuspunkt (oder die letzte sichtbare davor)
+            if (p.fy <= r.bottom + 10 || i === d.m_lDrawingEnd) {
+              var apis = scrollApis();
+              return {
+                page: i,
+                rx: (p.fx - r.left) / (r.right - r.left),
+                ry: (p.fy - r.top) / (r.bottom - r.top),
+                h: r.bottom - r.top,
+                docTop: r.top + (apis.v ? apis.v.scrollVCurrentY || 0 : 0),
+              };
+            }
+          }
+        } else if (kind === 'cell') {
+          var vr = a.wb.getWorksheet().visibleRange;
+          return { r1: vr.r1, c1: vr.c1 };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    /** Stellt nach dem Zoomen die gemerkte Stelle wieder unter die Finger. */
+    function restoreAnchor(p, anchor, ratio) {
+      var a = editor();
+      if (!anchor || !a) return;
+      try {
+        if (kind === 'word') {
+          var GAP = 20; // fester Abstand zwischen den Seiten (skaliert nicht mit)
+          var apis = scrollApis();
+          var d = a.WordControl.m_oDrawingDocument;
+          // Senkrecht: Seitenhöhen skalieren, Abstände nicht.
+          var gaps = GAP * (anchor.page + 1);
+          var docTop = gaps + (anchor.docTop - gaps) * ratio;
+          var wantY = docTop + anchor.ry * anchor.h * ratio - p.fy;
+          if (apis.v) apis.v.scrollByY(wantY - (apis.v.scrollVCurrentY || 0));
+          // Waagerecht: nur wenn die Seite breiter als der Bildschirm ist.
+          var r = d.m_arrPages[d.m_lDrawingFirst] && d.m_arrPages[d.m_lDrawingFirst].drawingPage;
+          if (r && apis.h) {
+            var x = apis.h.scrollHCurrentX || 0;
+            var wantLeft = p.fx - anchor.rx * (r.right - r.left);
+            apis.h.scrollByX(r.left - wantLeft);
+          }
+        } else if (kind === 'cell') {
+          var ctrl = a.controller || a.wb.controller;
+          for (var n = 0; n < 3; n++) {
+            var vr = a.wb.getWorksheet().visibleRange;
+            if (vr.r1 === anchor.r1 && vr.c1 === anchor.c1) break;
+            if (vr.r1 !== anchor.r1) ctrl.scrollVertical(anchor.r1 - vr.r1);
+            if (vr.c1 !== anchor.c1) ctrl.scrollHorizontal(anchor.c1 - vr.c1);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function endPinch() {
+      var p = pinch;
+      pinch = null;
+      if (!p) return;
+      if (p.raf) cancelAnimationFrame(p.raf);
+      var target = Math.round(p.zoom * p.ratio);
+      if (Math.abs(target - p.zoom) >= 1) {
+        var anchor = captureAnchor(p);
+        setZoom(target);
+        restoreAnchor(p, anchor, getZoom() / p.zoom);
+      }
+      // Skalierung erst entfernen, wenn der Editor neu gezeichnet hat.
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          p.el.style.transform = '';
+          p.el.style.willChange = '';
+        });
+      });
+    }
+
+    // ---- Zeiger-Ereignisse ---------------------------------------------------
 
     function fire(type, src, target, button) {
       var down = type === 'pointerdown' || type === 'pointermove';
@@ -439,6 +557,11 @@
       e.stopImmediatePropagation();
     }
 
+    function twoTouches() {
+      var ids = Object.keys(touches);
+      return ids.length >= 2 ? [touches[ids[0]], touches[ids[1]]] : null;
+    }
+
     window.addEventListener(
       'pointerdown',
       function (e) {
@@ -451,21 +574,18 @@
         stopFling();
         touches[e.pointerId] = point(e);
         owned[e.pointerId] = true;
-        var ids = Object.keys(touches);
-        if (ids.length === 2) {
-          // Zweiter Finger: in der mobilen Ansicht zoomen, in der Desktop-Ansicht dem Browser überlassen.
+        swallow(e);
+        var count = Object.keys(touches).length;
+        if (count === 2) {
+          // Zweiter Finger: zoomen.
           if (state && state.timer) clearTimeout(state.timer);
           if (state && state.mode === 'select') fire('pointerup', state.last, state.target, 0);
           state = null;
-          if (!desktop) {
-            var a = touches[ids[0]], b = touches[ids[1]];
-            pinch = { dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, zoom: getZoom(), applied: 0 };
-            swallow(e);
-          }
+          var pair = twoTouches();
+          beginPinch(pair[0], pair[1]);
           return;
         }
-        if (ids.length > 2) return;
-        swallow(e);
+        if (count > 2) return;
         var p = point(e);
         state = {
           id: e.pointerId,
@@ -491,16 +611,8 @@
         if (touches[e.pointerId]) touches[e.pointerId] = point(e);
         else if (owned[e.pointerId]) swallow(e);
         if (pinch) {
-          var ids = Object.keys(touches);
-          if (ids.length >= 2) {
-            var a = touches[ids[0]], b = touches[ids[1]];
-            var ratio = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.dist;
-            var now = performance.now();
-            if (now - pinch.applied > 120) {
-              pinch.applied = now;
-              setZoom(pinch.zoom * ratio);
-            }
-          }
+          var pair = twoTouches();
+          if (pair) movePinch(pair[0], pair[1]);
           swallow(e);
           return;
         }
@@ -540,7 +652,7 @@
       var wasOwned = owned[e.pointerId];
       delete owned[e.pointerId];
       if (pinch) {
-        if (Object.keys(touches).length < 2) pinch = null;
+        if (Object.keys(touches).length < 2) endPinch();
         swallow(e);
         return;
       }
@@ -582,9 +694,7 @@
         var isDouble =
           now - lastTap.t < 400 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 30;
         lastTap = { t: isDouble ? 0 : now, x: s.start.clientX, y: s.start.clientY };
-        var a = editor();
-        var isSheet = !!(a && a.wb);
-        setKeyboard(!isSheet || isDouble);
+        setKeyboard(kind !== 'cell' || isDouble);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
       }
@@ -600,12 +710,12 @@
         function (e) {
           if (!inDocument(e.target)) return;
           e.stopImmediatePropagation();
-          if (e.cancelable && (!desktop || e.touches.length < 2)) e.preventDefault();
+          if (e.cancelable) e.preventDefault();
         },
         { capture: true, passive: false },
       );
     });
-    // Vom Browser aus der Berührung abgeleitete Kontextmenüs/Klicks nicht doppelt auswerten.
+    // Vom Browser aus der Berührung abgeleitete Kontextmenüs nicht doppelt auswerten.
     window.addEventListener(
       'contextmenu',
       function (e) {
@@ -616,29 +726,17 @@
       true,
     );
 
-    // Tastatur standardmäßig nicht automatisch öffnen.
-    var guard = setInterval(function () {
-      if (document.getElementById('area_id')) {
-        setKeyboard(false);
-        clearInterval(guard);
-      }
-    }, 200);
-    setTimeout(function () {
-      clearInterval(guard);
-    }, 60000);
-
-    window.__officedraxTouch = { scrollBy: scrollBy, setZoom: setZoom, getZoom: getZoom };
+    window.__officedraxTouch = { scrollBy: scrollBy, setZoom: setZoom, getZoom: getZoom, scrollApis: scrollApis };
   }
 
   /** Zustand für den automatischen Test (Scrollposition, Leisten). */
   function vendorState() {
-    var a = window.Asc && window.Asc.editor;
-    var s = { y: null, zoom: null };
+    var s = { y: null, zoom: null, kind: kind };
     try {
-      var ctrl = a && a.wb && (a.controller || a.wb.controller);
-      if (ctrl && ctrl.vsbApi) s.y = ctrl.vsbApi.scrollVCurrentY;
-      else if (a && a.WordControl && a.WordControl.m_oScrollVerApi) s.y = a.WordControl.m_oScrollVerApi.scrollVCurrentY;
-      s.zoom = window.__officedraxTouch ? window.__officedraxTouch.getZoom() : null;
+      var t = window.__officedraxTouch;
+      var apis = t ? t.scrollApis() : {};
+      if (apis.v) s.y = apis.v.scrollVCurrentY;
+      s.zoom = t ? t.getZoom() : null;
     } catch (e) {}
     var visible = function (sel) {
       var el = document.querySelector(sel);
@@ -647,13 +745,17 @@
     s.leftMenu = visible('#left-menu');
     s.printButton = visible('#slot-btn-print');
     s.copyButton = visible('#slot-btn-copy');
-    s.tabArrows = visible('.box-tabs .scroll.right') || visible('.tabs .scroll.right');
     s.moreButton = visible('.toolbar .more-box') || visible('.toolbar .slot-btn-more');
-    var box = document.querySelector('.toolbar .box-controls');
-    s.toolbarScroll = box ? box.scrollWidth + '/' + box.clientWidth : null;
-    s.area = (document.getElementById('area_id') || {}).getAttribute
-      ? document.getElementById('area_id').getAttribute('inputmode')
-      : null;
+    s.statusZoom = visible('#btn-zoom-up') || visible('#status-btn-zoomup') || visible('#label-zoom');
+    s.sheetTabs = visible('#status-sheets-bar');
+    var tabs = document.querySelectorAll('.tabs li.ribtab');
+    s.tabs = [];
+    for (var i = 0; i < tabs.length; i++) {
+      var a = tabs[i].querySelector('a');
+      if (a && tabs[i].offsetWidth > 0) s.tabs.push(a.getAttribute('data-tab'));
+    }
+    var area = document.getElementById('area_id');
+    s.area = area ? area.getAttribute('inputmode') : null;
     return s;
   }
 

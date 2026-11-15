@@ -56,7 +56,7 @@
     if (typeof d.type !== 'string' || d.type.indexOf('document:') !== 0) return;
     var p = d.payload || {};
 
-    if (d.type === 'document:ready') {
+    if (d.type === 'document:ready' || d.type === 'document:state') {
       onEditorReady();
     } else if (d.type === 'document:dirty-changed') {
       emit('dirty', { dirty: !!p.dirty });
@@ -82,16 +82,13 @@
     if (doc) openDocument(doc, params.get('name') || 'Dokument.docx', params.get('ro') === '1');
   }
 
-  // Falls "document:ready" verpasst wurde: nachfragen, bis der Editor antwortet.
+  // "document:ready" kommt oft nicht an (der Editor registriert sich erst nach dem
+  // load-Ereignis). Deshalb in kurzen Abständen nachfragen, bis er antwortet.
   function probe(tries) {
     if (editorReady) return;
-    send('document:get-state', {}, 1500)
-      .then(onEditorReady)
-      .catch(function () {
-        if (editorReady) return;
-        if (tries < 240) setTimeout(function () { probe(tries + 1); }, 500);
-        else emit('openFailed', { message: 'Der Editor konnte nicht gestartet werden.' });
-      });
+    send('document:get-state', {}, 400).then(onEditorReady, function () {});
+    if (tries < 1500) setTimeout(function () { probe(tries + 1); }, 60);
+    else emit('openFailed', { message: 'Der Editor konnte nicht gestartet werden.' });
   }
 
   function openDocument(url, name, readonly) {
@@ -128,9 +125,9 @@
           ready = !!(api && api.isDocumentLoadComplete && api.isLoadFullApi !== false &&
             !(api.isLongAction && api.isLongAction()));
         } catch (e) {}
-        if (ready) return setTimeout(function () { resolve(true); }, 300);
+        if (ready) return setTimeout(function () { resolve(true); }, 80);
         if (Date.now() - start > timeoutMs) return resolve(false);
-        setTimeout(check, 250);
+        setTimeout(check, 50);
       })();
     });
   }
@@ -223,7 +220,7 @@
   if (!native) console.warn('[OfficeDrax] keine native Schnittstelle – reiner Browser-Modus');
 
   var lang = params.get('lang') || 'de-DE';
-  frame.addEventListener('load', function () { probe(0); }, { once: true });
+  probe(0);
   frame.src =
     '/editor?embed=1&embedOrigin=' + encodeURIComponent(location.origin) + '&locale=' + encodeURIComponent(lang);
 })();

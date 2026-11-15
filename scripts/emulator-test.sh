@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Ende-zu-Ende-Test im Android-Emulator (CI): neues Dokument/Tabelle/Präsentation
-# öffnen, als PDF exportieren, im Originalformat speichern, in die
-# Desktop-Ansicht wechseln. Ergebnisse und Screenshots landen in ./emulator-results.
+# Ende-zu-Ende-Test im Android-Emulator (CI): Dokument/Tabelle/Präsentation öffnen
+# (leer und mit Inhalt), Oberfläche und Wischen prüfen, als PDF exportieren und im
+# Originalformat speichern. Ergebnisse und Screenshots landen in ./emulator-results.
 set -u
 APK="$1"
 PKG=de.irondrax.officedrax
@@ -42,8 +42,6 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST DONE"; then result=DONE; break; fi
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST FAIL"; then result=FAIL; break; fi
   done
-  sleep 3
-  adb exec-out screencap -p > "$OUT/$TAG-desktop.png"
   adb logcat -d > "$OUT/$TAG-logcat.txt"
   echo "--- Test-Log $TAG"
   adb logcat -d -s OfficeDraxTest:* | grep OFFICEDRAX
@@ -54,7 +52,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
   pdf_ok=$(echo "$log" | grep "autotest-pdf" | grep -c "magic=%PDF")
   native_ok=$(echo "$log" | grep "autotest-native" | grep -c "magic=PK")
   pdf_bytes=$(echo "$log" | grep "autotest-pdf" | sed -n 's/.*bytes=\([0-9]*\).*/\1/p' | head -1)
-  echo "CHECK $TAG pdf=$pdf_ok native=$native_ok pdf_bytes=${pdf_bytes:-0}"
+  open_ms=$(echo "$log" | sed -n 's/.*openMs=\([0-9]*\).*/\1/p' | head -1)
+  echo "CHECK $TAG pdf=$pdf_ok native=$native_ok pdf_bytes=${pdf_bytes:-0} openMs=${open_ms:-?}"
   if [ "$result" != DONE ] || [ "$pdf_ok" = 0 ] || [ "$native_ok" = 0 ]; then status=1; fi
   # Mit Inhalt muss das PDF Text und eingebettete Schriften enthalten.
   if [ "$MODE" = fixture ] && [ "${pdf_bytes:-0}" -lt 15000 ]; then echo "PDF zu klein für $TAG"; status=1; fi
@@ -70,6 +69,10 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
     if echo "$log" | grep "state-after" | grep -q '\\"moreButton\\":true'; then echo "Mehr-Knopf sichtbar ($TAG)"; status=1; fi
     if echo "$log" | grep "state-after" | grep -q '\\"printButton\\":true'; then echo "Drucken-Knopf sichtbar ($TAG)"; status=1; fi
     if echo "$log" | grep "state-after" | grep -q '\\"copyButton\\":true'; then echo "Kopieren-Knopf sichtbar ($TAG)"; status=1; fi
+    if echo "$log" | grep "state-after" | grep -q '\\"statusZoom\\":true'; then echo "Untere Leiste sichtbar ($TAG)"; status=1; fi
+    if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
   fi
 done
 exit $status

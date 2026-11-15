@@ -65,7 +65,6 @@ class EditorActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_NEW_KIND = "de.irondrax.officedrax.NEW_KIND"
-        const val EXTRA_DESKTOP = "de.irondrax.officedrax.DESKTOP"
         const val EXTRA_AUTOTEST = "de.irondrax.officedrax.AUTOTEST"
         private const val TAG = "OfficeDrax"
         private const val TEST_TAG = "OfficeDraxTest"
@@ -112,12 +111,12 @@ class EditorActivity : AppCompatActivity() {
     private var dirty = false
     private var opened = false
     private var readOnly = false
-    private var desktop = false
     private var busy = false
     private var closeAfterSave = false
     private var rendererDead = false
     private var autotest: String? = null
     private var autotestStage = 0
+    private var createdAt = 0L
 
     private val transfers = ConcurrentHashMap<String, Transfer>()
     private val requestSeq = AtomicInteger(0)
@@ -177,7 +176,7 @@ class EditorActivity : AppCompatActivity() {
         overlay = findViewById(R.id.loadingOverlay)
         overlayText = findViewById(R.id.loadingText)
 
-        desktop = intent.getBooleanExtra(EXTRA_DESKTOP, prefs.desktopByDefault)
+        createdAt = android.os.SystemClock.elapsedRealtime()
         autotest = intent.getStringExtra(EXTRA_AUTOTEST)
 
         val root = findViewById<View>(R.id.root)
@@ -286,14 +285,11 @@ class EditorActivity : AppCompatActivity() {
         showOverlay(R.string.loading_engine)
         val docPath = server.register(source)
         val url = Uri.parse("${AppServer.ORIGIN}/officedrax/host.html").buildUpon()
-            .appendQueryParameter("mode", if (desktop) "desktop" else "mobile")
-            .appendQueryParameter("w", prefs.desktopWidth.toString())
             .appendQueryParameter("doc", docPath)
             .appendQueryParameter("name", name)
             .appendQueryParameter("ro", if (readOnly) "1" else "0")
             .appendQueryParameter("lang", editorLanguage())
             .build()
-        applyViewSettings()
         webView.loadUrl(url.toString())
     }
 
@@ -317,6 +313,10 @@ class EditorActivity : AppCompatActivity() {
             setSupportMultipleWindows(true)
             mediaPlaybackRequiresUserGesture = true
             textZoom = 100
+            useWideViewPort = true
+            setSupportZoom(false) // Zoomen übernimmt der Editor selbst (zwei Finger)
+            builtInZoomControls = false
+            displayZoomControls = false
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)
@@ -396,16 +396,6 @@ class EditorActivity : AppCompatActivity() {
                 resultMsg.sendToTarget()
                 return true
             }
-        }
-    }
-
-    private fun applyViewSettings() {
-        with(webView.settings) {
-            useWideViewPort = true
-            loadWithOverviewMode = desktop
-            setSupportZoom(desktop)
-            builtInZoomControls = desktop
-            displayZoomControls = false
         }
     }
 
@@ -501,9 +491,10 @@ class EditorActivity : AppCompatActivity() {
             "opened" -> {
                 opened = true
                 readOnly = data.optBoolean("readonly", readOnly)
+                Log.i(TAG, "Dokument geöffnet nach ${android.os.SystemClock.elapsedRealtime() - createdAt} ms")
                 lifecycleScope.launch {
                     // Dem Editor einen Moment zum Zeichnen geben, dann einblenden.
-                    delay(400)
+                    delay(120)
                     hideOverlay()
                 }
                 updateUi()
@@ -535,12 +526,6 @@ class EditorActivity : AppCompatActivity() {
                 val message = data.optString("message")
                 Log.e(TAG, "Speichern fehlgeschlagen ($id): $message")
                 setBusy(false)
-                if (data.optString("purpose") == "reload") {
-                    // Ansichtswechsel abgebrochen: im bisherigen Modus bleiben.
-                    desktop = !desktop
-                    hideOverlay()
-                    updateUi()
-                }
                 closeAfterSave = false
                 if (autotest != null && id.startsWith("autotest")) {
                     Log.e(TEST_TAG, "OFFICEDRAX_AUTOTEST FAIL $id $message")
@@ -623,7 +608,6 @@ class EditorActivity : AppCompatActivity() {
             "pdf" -> launchCreate(t, Formats.baseName(docName) + ".pdf")
             "share", "sharepdf" -> shareTransfer(t)
             "print" -> printTransfer(t)
-            "reload" -> reloadWith(t)
             "download" -> handleEditorDownload(t)
             "autotest" -> autotestResult(t)
             else -> {
@@ -755,42 +739,10 @@ class EditorActivity : AppCompatActivity() {
         printManager.print(name, PdfPrintAdapter(file, name), null)
     }
 
-    // ------------------------------------------------------------------ Ansicht wechseln
-
-    private fun toggleView() {
-        if (busy) return
-        desktop = !desktop
-        if (!opened) {
-            currentSource?.let { loadEditor(it, editorName) }
-            return
-        }
-        if (dirty) {
-            // Aktuellen Stand (inkl. ungespeicherter Änderungen) mitnehmen.
-            showOverlay(R.string.loading_view)
-            requestExport(Formats.saveExtFor(Formats.ext(docName)), "reload")
-        } else {
-            showOverlay(R.string.loading_view)
-            currentSource?.let { loadEditor(it, editorName) }
-        }
-        updateUi()
-    }
-
-    private fun reloadWith(t: Transfer) {
-        setBusy(false)
-        val dir = File(filesDir, "session").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val keep = File(dir, "current.${t.ext}")
-        t.file.copyTo(keep, overwrite = true)
-        t.file.delete()
-        // Die Originaldatei (docUri) bleibt das Speicherziel.
-        loadEditor(AppServer.Source.LocalFile(keep), Formats.baseName(docName) + "." + t.ext)
-        updateUi()
-    }
-
     // ------------------------------------------------------------------ Menü & Oberfläche
 
     private fun onMenuItem(id: Int) {
-        if (busy && id != R.id.action_zoom_in && id != R.id.action_zoom_out && id != R.id.action_zoom_fit) return
+        if (busy) return
         when (id) {
             R.id.action_save -> save()
             R.id.action_save_as -> saveAs()
@@ -798,15 +750,8 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share_pdf -> requestExport("pdf", "sharepdf")
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
-            R.id.action_toggle_view -> toggleView()
             R.id.action_read_mode -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "readonly").put("value", !readOnly))
-            }
-            R.id.action_zoom_in -> webView.zoomIn()
-            R.id.action_zoom_out -> webView.zoomOut()
-            R.id.action_zoom_fit -> {
-                var guard = 0
-                while (webView.zoomOut() && guard++ < 30) Unit
             }
         }
     }
@@ -829,18 +774,10 @@ class EditorActivity : AppCompatActivity() {
             append(docName)
             if (dirty) append(", ").append(getString(R.string.status_modified))
             if (readOnly) append(", ").append(getString(R.string.status_readonly))
-            if (desktop) append(", ").append(getString(R.string.status_desktop))
         }
 
         val menu = toolbar.menu
-        menu.findItem(R.id.action_toggle_view)?.apply {
-            setIcon(if (desktop) R.drawable.ic_phone else R.drawable.ic_desktop)
-            setTitle(if (desktop) R.string.action_view_mobile else R.string.action_view_desktop)
-        }
         menu.findItem(R.id.action_read_mode)?.isChecked = readOnly
-        for (zoomId in intArrayOf(R.id.action_zoom_in, R.id.action_zoom_out, R.id.action_zoom_fit)) {
-            menu.findItem(zoomId)?.isVisible = desktop
-        }
         val enabled = opened && !busy
         for (itemId in intArrayOf(
             R.id.action_save, R.id.action_save_as, R.id.action_export_pdf, R.id.action_share_pdf,
@@ -891,29 +828,22 @@ class EditorActivity : AppCompatActivity() {
 
     /**
      * Automatischer Ende-zu-Ende-Test für die CI (Emulator):
-     * öffnen → PDF exportieren → Originalformat speichern → Desktop-Ansicht.
+     * öffnen → Oberfläche/Wischen prüfen → PDF exportieren → Originalformat speichern.
      * Wird nur mit dem Intent-Extra EXTRA_AUTOTEST aktiviert.
      */
     private fun autotestNext() {
-        if (autotest == null) return
+        if (autotest == null || autotestStage != 0) return
+        autotestStage = 1
+        val openMs = android.os.SystemClock.elapsedRealtime() - createdAt
         lifecycleScope.launch {
-            delay(3000)
-            when (autotestStage) {
-                0 -> {
-                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST opened $docName desktop=$desktop")
-                    // Oberfläche & Wischen prüfen: das Testskript wischt nach "state-before".
-                    logEditorState("state-before")
-                    delay(9000)
-                    logEditorState("state-after")
-                    delay(500)
-                    autotestStage = 1
-                    requestExport("pdf", "autotest", "autotest-pdf")
-                }
-                3 -> {
-                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST reopened desktop=$desktop")
-                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST DONE")
-                }
-            }
+            Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST opened $docName openMs=$openMs")
+            delay(2500)
+            // Das Testskript wischt nach "state-before" über das Dokument.
+            logEditorState("state-before")
+            delay(9000)
+            logEditorState("state-after")
+            delay(500)
+            requestExport("pdf", "autotest", "autotest-pdf")
         }
     }
 
@@ -937,8 +867,7 @@ class EditorActivity : AppCompatActivity() {
             }
             2 -> {
                 autotestStage = 3
-                dirty = true // erzwingt den Weg über den Export beim Ansichtswechsel
-                toggleView()
+                Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST DONE")
             }
         }
     }

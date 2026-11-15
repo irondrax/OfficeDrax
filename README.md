@@ -8,7 +8,7 @@ DOCX, XLSX und PPTX** – komplett offline auf dem Gerät.
 | **Bearbeiten & speichern** | DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT, CSV |
 | **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT |
 | **Export** | PDF, sowie jedes der obigen Formate („Speichern unter …“) |
-| **Ansicht** | Mobil (an den Bildschirm angepasst) oder **Desktop-Ansicht** (vollständige Oberfläche mit Menüband in PC-Breite, frei zoombar) |
+| **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout), stufenlos zoombar mit zwei Fingern |
 | **Weiteres** | Drucken (Android-Druckdienst), Teilen, „Nur lesen“-Modus, „Zuletzt verwendet“, „Öffnen mit …“ aus anderen Apps |
 
 ## Warum die Kompatibilität hoch ist
@@ -34,19 +34,18 @@ Updates lassen sich einfach darüber installieren (gleicher Signaturschlüssel).
 
 - **Startseite:** „Neu erstellen“ (Dokument / Tabelle / Präsentation), „Zuletzt verwendet“ mit Filter,
   Knopf **Öffnen** (Android-Dateiauswahl, auch Google Drive, OneDrive usw.).
-- **Editor-Leiste:**
-  - 🖥 / 📱 **Ansicht wechseln** – Desktop-Ansicht wie am PC oder mobile Ansicht. Ungespeicherte
-    Änderungen bleiben beim Wechsel erhalten.
-  - 💾 **Speichern** – schreibt in die Originaldatei zurück (DOC/XLS/PPT werden als DOCX/XLSX/PPTX gespeichert).
-  - 📄 **Als PDF speichern**
-  - ⋮ Speichern unter …, Als PDF teilen, Datei teilen, Drucken, Nur lesen, Zoom (Desktop-Ansicht)
+- **App-Leiste im Editor:** 💾 **Speichern** (schreibt in die Originaldatei zurück; DOC/XLS/PPT werden als
+  DOCX/XLSX/PPTX gespeichert), 📄 **Als PDF speichern**, ⋮ Speichern unter …, Als PDF teilen, Datei teilen,
+  Drucken, Nur lesen.
+- **Werkzeugleiste:** Reiter je nach Dateiart – Word: Startseite, Einfügen, Layout, Verweise, Ansicht ·
+  PowerPoint: Startseite, Einfügen, Design, Übergänge, Animation, Ansicht · Excel: Startseite, Einfügen,
+  Layout, Formel, Daten, Ansicht. Die Leiste lässt sich mit dem Finger seitlich verschieben.
 - **Fingergesten im Dokument:** Wischen = scrollen (mit Schwung), Tippen = Cursor setzen,
   zweimal Tippen = Wort markieren (in Tabellen: Zelle bearbeiten), lange drücken = Kontextmenü
   (Kopieren, Einfügen …), lange drücken und ziehen = markieren, zwei Finger = zoomen.
-- **Mobile Ansicht:** schlanke Werkzeugleiste ohne Seitenleiste und ohne „Mehr“-Menü – die
-  Leiste lässt sich mit dem Finger seitlich verschieben. Die Tastatur erscheint nur beim Tippen ins Dokument.
-- **Einstellungen** (Startseite ⋮): Standardansicht (Mobil/Desktop), Breite der Desktop-Ansicht
-  (1024–1920 px), Editor-Design (hell oder wie System).
+- Die Tastatur erscheint nur beim Tippen ins Dokument. Eine untere Statusleiste gibt es nicht
+  (in Tabellen bleiben dort nur die Blattregister).
+- **Einstellungen** (Startseite ⋮): Editor-Design (hell oder wie System).
 
 ## Selbst bauen
 
@@ -59,7 +58,7 @@ bash scripts/prepare-engine.sh     # lädt & baut die Editor-Engine nach app/src
 ```
 
 Die CI (`.github/workflows/officedrax.yml`) macht genau das und testet die APK anschließend in einem
-Android-Emulator (neues Dokument/Tabelle/Präsentation öffnen → PDF-Export → Speichern → Desktop-Ansicht).
+Android-Emulator (Dokument/Tabelle/Präsentation öffnen → Oberfläche und Wischen prüfen → PDF-Export → Speichern).
 
 ### Signatur
 
@@ -73,15 +72,16 @@ Repository-Secrets `OFFICEDRAX_KEYSTORE_BASE64`, `OFFICEDRAX_KEYSTORE_PASSWORD`,
 ```
 app/src/main/java/de/irondrax/officedrax/
   MainActivity.kt      Startseite (Neu, Zuletzt verwendet, Öffnen, Einstellungen)
-  EditorActivity.kt    Editor: WebView, Speichern/PDF/Drucken/Teilen, Ansichtswechsel
+  EditorActivity.kt    Editor: WebView, Speichern/PDF/Drucken/Teilen
   AppServer.kt         liefert Engine & Dateien lokal an die WebView (kein Netzwerk)
   Formats.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt
 app/src/main/assets/officedrax/
   host.html, host.js   Brücke zwischen App und Editor (postMessage-Embed-API)
-  inject.js            Desktop-Modus, Download-Umleitung, kein Service Worker
+  inject.js            schlanke Oberfläche, Fingergesten (Scrollen/Zoomen), Download-Umleitung
   templates/           leere Vorlagen (A4, Calibri 11 / 16:9)
   test/                Beispieldateien mit Inhalt für den Emulator-Test
 scripts/               Engine-Build, Nachbearbeitung, Emulator-Test
+tools/sim/             lokale Simulation der App in Chromium (Oberfläche, Gesten, Ladezeit)
 ```
 
 ## Lizenz
