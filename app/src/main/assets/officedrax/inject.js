@@ -209,6 +209,16 @@
           box.style.setProperty('overflow-y', 'hidden', 'important');
           box.style.setProperty('touch-action', 'pan-x');
         }
+        // Gruppen, deren Knöpfe alle ausgeblendet sind, ganz entfernen (keine Lücke).
+        var groups = document.querySelectorAll('.toolbar .box-controls .panel.static .group');
+        for (var g = 0; g < groups.length; g++) {
+          var slots = groups[g].querySelectorAll('.btn-slot');
+          var allHidden = slots.length > 0;
+          for (var q = 0; q < slots.length && allHidden; q++) {
+            if (HIDE_IDS.indexOf(slots[q].id) < 0) allHidden = false;
+          }
+          if (allHidden && groups[g].style.display !== 'none') groups[g].style.setProperty('display', 'none', 'important');
+        }
         var seps = document.querySelectorAll('.toolbar .box-controls .panel.static .separator');
         for (var k = 0; k < seps.length; k++) seps[k].style.setProperty('display', 'none', 'important');
         var hide =['review', 'draw', 'protect', 'plugins', 'links', 'forms', 'transit', 'animate', 'pivot', 'file'];
