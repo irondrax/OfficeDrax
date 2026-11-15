@@ -39,7 +39,9 @@ class AppServer(private val context: Context) {
 
     fun handle(url: Uri): WebResourceResponse? {
         if (url.host != HOST) return null
-        val path = url.path ?: "/"
+        // Doppelte Schrägstriche zusammenfassen (wie es Webserver tun) – die Engine
+        // fragt z. B. "/sdkjs/slide/themes//themes.js" an.
+        val path = (url.path ?: "/").replace(Regex("/{2,}"), "/")
         return try {
             when {
                 path.startsWith("/__doc/") -> serveDoc(path.removePrefix("/__doc/"))

@@ -223,7 +223,13 @@ class EditorActivity : AppCompatActivity() {
             kind = runCatching { DocKind.valueOf(name) }.getOrDefault(DocKind.WORD)
             docUri = null
             docName = "${kind.defaultName}.${kind.defaultExt}"
-            loadEditor(AppServer.Source.Asset("officedrax/templates/blank.${kind.defaultExt}"), docName)
+            val asset = if (autotest == "fixture") {
+                docName = "Beispiel.${kind.defaultExt}"
+                "officedrax/test/sample.${kind.defaultExt}"
+            } else {
+                "officedrax/templates/blank.${kind.defaultExt}"
+            }
+            loadEditor(AppServer.Source.Asset(asset), docName)
             return true
         }
 

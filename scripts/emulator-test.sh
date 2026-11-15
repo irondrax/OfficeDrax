@@ -14,36 +14,43 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell dumpsys webviewupdate | grep -i "current webview package" | tee "$OUT/webview.txt" || true
 
 status=0
-for KIND in WORD CELL SLIDE; do
-  echo "==== $KIND ===="
+# Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture; do
+  KIND=${CASE%%:*}
+  MODE=${CASE##*:}
+  TAG="$KIND-$MODE"
+  echo "==== $TAG ===="
   adb shell am force-stop $PKG
   adb logcat -c
   adb shell am start -W -n $PKG/.EditorActivity \
-    --es $PKG.NEW_KIND $KIND --es $PKG.AUTOTEST 1 >/dev/null
+    --es $PKG.NEW_KIND $KIND --es $PKG.AUTOTEST $MODE >/dev/null
   result=TIMEOUT
   shot_mobile=0
   for i in $(seq 1 150); do
     sleep 2
     log=$(adb logcat -d -s OfficeDraxTest:*)
     if [ $shot_mobile = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST opened"; then
-      adb exec-out screencap -p > "$OUT/$KIND-mobile.png"
+      adb exec-out screencap -p > "$OUT/$TAG-mobile.png"
       shot_mobile=1
     fi
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST DONE"; then result=DONE; break; fi
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST FAIL"; then result=FAIL; break; fi
   done
   sleep 3
-  adb exec-out screencap -p > "$OUT/$KIND-desktop.png"
-  adb logcat -d > "$OUT/$KIND-logcat.txt"
-  echo "--- Test-Log $KIND"
+  adb exec-out screencap -p > "$OUT/$TAG-desktop.png"
+  adb logcat -d > "$OUT/$TAG-logcat.txt"
+  echo "--- Test-Log $TAG"
   adb logcat -d -s OfficeDraxTest:* | grep OFFICEDRAX
-  echo "--- JS-Fehler/Warnungen $KIND (Auszug)"
+  echo "--- JS-Fehler/Warnungen $TAG (Auszug)"
   adb logcat -d -s OfficeDraxJS:W OfficeDrax:* OfficeDraxServer:* | tail -40
-  echo "RESULT $KIND $result"
+  echo "RESULT $TAG $result"
   log=$(adb logcat -d -s OfficeDraxTest:*)
   pdf_ok=$(echo "$log" | grep "autotest-pdf" | grep -c "magic=%PDF")
   native_ok=$(echo "$log" | grep "autotest-native" | grep -c "magic=PK")
-  echo "CHECK $KIND pdf=$pdf_ok native=$native_ok"
+  pdf_bytes=$(echo "$log" | grep "autotest-pdf" | sed -n 's/.*bytes=\([0-9]*\).*/\1/p' | head -1)
+  echo "CHECK $TAG pdf=$pdf_ok native=$native_ok pdf_bytes=${pdf_bytes:-0}"
   if [ "$result" != DONE ] || [ "$pdf_ok" = 0 ] || [ "$native_ok" = 0 ]; then status=1; fi
+  # Mit Inhalt muss das PDF Text und eingebettete Schriften enthalten.
+  if [ "$MODE" = fixture ] && [ "${pdf_bytes:-0}" -lt 15000 ]; then echo "PDF zu klein für $TAG"; status=1; fi
 done
 exit $status

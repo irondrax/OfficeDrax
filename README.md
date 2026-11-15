@@ -75,6 +75,7 @@ app/src/main/assets/officedrax/
   host.html, host.js   Brücke zwischen App und Editor (postMessage-Embed-API)
   inject.js            Desktop-Modus, Download-Umleitung, kein Service Worker
   templates/           leere Vorlagen (A4, Calibri 11 / 16:9)
+  test/                Beispieldateien mit Inhalt für den Emulator-Test
 scripts/               Engine-Build, Nachbearbeitung, Emulator-Test
 ```
 
