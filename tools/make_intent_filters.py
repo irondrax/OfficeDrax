@@ -122,9 +122,10 @@ text = text[:start] + "\n" + "\n".join(filters) + "\n" + text[end:]
 q_start = text.find("    <queries>")
 if q_start >= 0:
     q_end = text.index("    </queries>", q_start) + len("    </queries>\n")
-    text = text[:q_start] + text[q_end:]
+    text = text[:q_start].rstrip("\n") + "\n" + text[q_end:]
 anchor = '    <uses-permission android:name="android.permission.INTERNET" />\n'
-text = text.replace(anchor, anchor + "\n" + "\n".join(queries()) + "\n")
+head, tail = text.split(anchor, 1)
+text = head + anchor + "\n" + "\n".join(queries()) + "\n\n" + tail.lstrip("\n")
 
 manifest.write_text(text, encoding="utf-8")
 print("ok:", len(MIMES), "MIME-Typen,", len(EXTENSIONS), "Endungen")

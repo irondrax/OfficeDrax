@@ -6,7 +6,7 @@ DOCX, XLSX und PPTX** – komplett offline auf dem Gerät.
 | | |
 |---|---|
 | **Bearbeiten & speichern** | DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT, CSV |
-| **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT |
+| **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT sowie DOCM, DOTX, XLSM, XLTX, PPTM, PPSX, POTX |
 | **Export** | PDF, sowie jedes der obigen Formate („Speichern unter …“) |
 | **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout), stufenlos zoombar mit zwei Fingern |
 | **Weiteres** | Drucken (Android-Druckdienst), Teilen, „Nur lesen“-Modus, „Zuletzt verwendet“, „Öffnen mit …“ aus anderen Apps |
@@ -29,6 +29,19 @@ ONLYOFFICE ohne Dokumentserver lauffähig macht. Die verwendete Version ist in `
 3. Die `.apk` auf dem Handy öffnen und die Installation erlauben („Unbekannte Apps installieren“).
 
 Updates lassen sich einfach darüber installieren (gleicher Signaturschlüssel).
+
+## Als Standard-App festlegen
+
+Startseite → ⋮ → **Als Standard-App festlegen** (oder die Karte auf der Startseite). OfficeDrax zeigt für
+Word-, Excel- und PowerPoint-Dateien, welche App sie gerade öffnet, und führt mit einem Tipp in den
+Android-Dialog „Öffnen mit“ – dort **OfficeDrax** und **Immer** wählen. Ist bereits eine andere App
+Standard, öffnet OfficeDrax deren App-Infos, wo man unter „Als Standard festlegen“ die
+Standardeinstellungen löscht; danach geht es automatisch weiter. (Android erlaubt Apps nicht, sich
+selbst zur Standard-App zu machen.)
+
+OfficeDrax erscheint auch dann in „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp
+meldet (z. B. Anhänge als `application/octet-stream`) – entscheidend ist dann die Dateiendung.
+Die Dateityp-Filter im Manifest erzeugt `tools/make_intent_filters.py`.
 
 ## Bedienung
 
