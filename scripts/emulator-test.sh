@@ -11,6 +11,9 @@ mkdir -p "$OUT"
 adb install -r -g "$APK" || exit 1
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
+# Fehler-/„reagiert nicht“-Dialoge des Systems (z. B. vom überlasteten Launcher) unterdrücken –
+# sie würden sich über die App legen und Wischgesten abfangen.
+adb shell settings put global hide_error_dialogs 1 || true
 adb shell dumpsys webviewupdate | grep -i "current webview package" | tee "$OUT/webview.txt" || true
 
 status=0
@@ -51,6 +54,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     log=$(adb logcat -d -s OfficeDraxTest:*)
     if [ $swiped = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-before"; then
       # Mit dem Finger nach oben wischen (Dokument soll nach unten scrollen).
+      adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
       adb shell input swipe 540 1750 540 950 350
       swiped=1
     fi
