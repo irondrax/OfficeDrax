@@ -367,12 +367,62 @@
 
     // ---- Zoomen mit zwei Fingern ------------------------------------------------
     //
-    // Während der Geste wird nur das fertige Bild per GPU skaliert (flüssig, ohne
-    // Neuberechnung). Erst beim Loslassen rechnet der Editor einmal scharf neu.
+    // Während der Geste wird eine Momentaufnahme der Dokumentfläche skaliert, die über
+    // dem Editor liegt (flüssig, ohne Neuberechnung). Der Editor selbst wird dabei nie
+    // verzerrt. Beim Loslassen rechnet er einmal scharf neu; erst danach verschwindet
+    // die Momentaufnahme.
+
+    var SNAPSHOT_CANVASES = {
+      word: ['id_viewer', 'id_viewer_overlay'],
+      slide: ['id_viewer', 'id_viewer_overlay'],
+      cell: ['ws-canvas', 'ws-canvas-graphic', 'ws-canvas-overlay', 'ws-canvas-graphic-overlay'],
+    }[kind];
+    var snapshot = null; // { box, canvas, timer }
 
     function zoomSurface() {
       return document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : 'id_main_view') ||
         document.getElementById('editor_sdk');
+    }
+
+    function removeSnapshot() {
+      var snap = snapshot;
+      snapshot = null;
+      if (!snap) return;
+      clearTimeout(snap.timer);
+      if (snap.box.parentNode) snap.box.parentNode.removeChild(snap.box);
+    }
+
+    function createSnapshot(el) {
+      removeSnapshot();
+      var rect = el.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return null;
+      var dpr = window.devicePixelRatio || 1;
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      var ctx = canvas.getContext('2d');
+      // Hintergrund rund um die Seiten (Word/PowerPoint grau, Tabellen weiß wie die Zellen)
+      var background = kind === 'cell' ? '#ffffff' : 'rgb(226,226,226)';
+      for (var i = 0; i < SNAPSHOT_CANVASES.length; i++) {
+        var src = document.getElementById(SNAPSHOT_CANVASES[i]);
+        if (!src || !src.width || !src.offsetWidth) continue;
+        var r = src.getBoundingClientRect();
+        try {
+          ctx.drawImage(src, (r.left - rect.left) * dpr, (r.top - rect.top) * dpr, r.width * dpr, r.height * dpr);
+        } catch (e) {}
+      }
+      var box = document.createElement('div');
+      box.style.cssText =
+        'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483000;contain:strict;' +
+        'left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;' +
+        'background:' + background + ';';
+      canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;';
+      box.appendChild(canvas);
+      document.body.appendChild(box);
+      snapshot = { box: box, canvas: canvas, timer: 0 };
+      // Sicherheitsnetz: nie länger als 3 s stehen lassen.
+      snapshot.timer = setTimeout(removeSnapshot, 3000);
+      return snapshot;
     }
 
     function beginPinch(a, b) {
@@ -389,8 +439,10 @@
         fy = rect.height / 2;
       }
       var zoom = getZoom();
+      var snap = createSnapshot(el);
+      if (snap) snap.canvas.style.transformOrigin = fx + 'px ' + fy + 'px';
       pinch = {
-        el: el,
+        snap: snap,
         fx: fx,
         fy: fy,
         dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
@@ -400,21 +452,34 @@
         ratio: 1,
         raf: 0,
       };
-      el.style.transformOrigin = fx + 'px ' + fy + 'px';
-      el.style.willChange = 'transform';
     }
 
     function movePinch(a, b) {
       if (!pinch) return;
       var r = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.dist;
       pinch.ratio = Math.max(pinch.min, Math.min(pinch.max, r));
-      if (!pinch.raf) {
-        pinch.raf = requestAnimationFrame(function () {
-          if (!pinch) return;
-          pinch.raf = 0;
-          pinch.el.style.transform = 'scale(' + pinch.ratio.toFixed(4) + ')';
+      if (!pinch.raf && pinch.snap) {
+        var p = pinch;
+        p.raf = requestAnimationFrame(function () {
+          p.raf = 0;
+          if (snapshot === p.snap) p.snap.canvas.style.transform = 'scale(' + p.ratio.toFixed(4) + ')';
         });
       }
+    }
+
+    /** Lässt den Editor alles neu und scharf zeichnen. */
+    function repaint() {
+      var a = editor();
+      if (!a) return;
+      try {
+        if (a.wb) {
+          window.dispatchEvent(new Event('resize'));
+        } else if (a.WordControl) {
+          var d = a.WordControl.m_oDrawingDocument;
+          if (d && d.ClearCachePages) d.ClearCachePages();
+          a.WordControl.OnResize(true);
+        }
+      } catch (e) {}
     }
 
     /** Merkt sich vor dem Zoomen, welche Stelle des Dokuments unter den Fingern liegt. */
@@ -485,18 +550,23 @@
       if (!p) return;
       if (p.raf) cancelAnimationFrame(p.raf);
       var target = Math.round(p.zoom * p.ratio);
-      if (Math.abs(target - p.zoom) >= 1) {
-        var anchor = captureAnchor(p);
-        setZoom(target);
-        restoreAnchor(p, anchor, getZoom() / p.zoom);
+      if (Math.abs(target - p.zoom) < 1) {
+        removeSnapshot();
+        return;
       }
-      // Skalierung erst entfernen, wenn der Editor neu gezeichnet hat.
-      requestAnimationFrame(function () {
+      var anchor = captureAnchor(p);
+      setZoom(target);
+      restoreAnchor(p, anchor, getZoom() / p.zoom);
+      // Die Momentaufnahme erst entfernen, wenn der Editor neu gezeichnet hat
+      // (sein Zeichentakt läuft über Timer; zwei Bilder später ist er sicher durch).
+      var snap = p.snap;
+      setTimeout(function () {
         requestAnimationFrame(function () {
-          p.el.style.transform = '';
-          p.el.style.willChange = '';
+          requestAnimationFrame(function () {
+            if (snapshot === snap) removeSnapshot();
+          });
         });
-      });
+      }, 90);
     }
 
     // ---- Zeiger-Ereignisse ---------------------------------------------------
@@ -726,7 +796,31 @@
       true,
     );
 
-    window.__officedraxTouch = { scrollBy: scrollBy, setZoom: setZoom, getZoom: getZoom, scrollApis: scrollApis };
+    // Nach dem Zurückkehren in die App kann Android den Inhalt der Zeichenflächen verwerfen
+    // (dann bleiben sie leer oder zeigen Reste) – deshalb in diesen Fällen neu zeichnen.
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        removeSnapshot();
+        setTimeout(repaint, 50);
+      }
+    });
+    ['contextrestored', 'webglcontextrestored'].forEach(function (type) {
+      document.addEventListener(type, function () { setTimeout(repaint, 50); }, true);
+    });
+
+    window.__officedraxTouch = {
+      scrollBy: scrollBy,
+      setZoom: setZoom,
+      getZoom: getZoom,
+      scrollApis: scrollApis,
+      repaint: function () {
+        removeSnapshot();
+        repaint();
+      },
+      snapshotActive: function () {
+        return !!snapshot;
+      },
+    };
   }
 
   /** Zustand für den automatischen Test (Scrollposition, Leisten). */
@@ -742,6 +836,9 @@
       var el = document.querySelector(sel);
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
+    s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
+    var surface = document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : 'id_main_view');
+    s.surfaceTransform = surface ? surface.style.transform || '' : null;
     s.leftMenu = visible('#left-menu');
     s.printButton = visible('#slot-btn-print');
     s.copyButton = visible('#slot-btn-copy');

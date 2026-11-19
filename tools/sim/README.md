@@ -8,5 +8,6 @@ Voraussetzung: Engine gebaut (`bash scripts/prepare-engine.sh`) und Playwright m
 ```bash
 node tools/sim/shots.js            # öffnet DOCX/XLSX/PPTX, misst Ladezeit, Screenshots nach $TMPDIR
 node tools/sim/gest.js docx        # Wischen, Zwei-Finger-Zoom, Tippen
+node tools/sim/pinch.js docx       # Zoom-Vorschau: während/nach der Geste (THROTTLE=4 = langsames Gerät)
 node tools/sim/save.js             # PDF-Export und Speichern
 ```

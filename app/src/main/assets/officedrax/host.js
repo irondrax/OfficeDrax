@@ -180,6 +180,12 @@
             .then(function (p) { emit('readonly', { readonly: !!p.readonly }); })
             .catch(function (e) { emit('error', { message: errText(e) }); });
           break;
+        case 'repaint':
+          try {
+            var vw = vendorWindow();
+            if (vw && vw.__officedraxTouch) vw.__officedraxTouch.repaint();
+          } catch (e) {}
+          break;
         case 'result':
           var dl = downloads.get(c.id);
           if (dl) {

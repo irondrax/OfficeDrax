@@ -212,6 +212,15 @@ class EditorActivity : AppCompatActivity() {
         updateUi()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Nach dem Zurückkehren (z. B. aus „Speichern unter“ oder einer anderen App) neu zeichnen:
+        // Android kann im Hintergrund den Inhalt der Zeichenflächen verwerfen.
+        if (::webView.isInitialized && opened && !rendererDead) {
+            webView.postDelayed({ sendCommand(JSONObject().put("cmd", "repaint")) }, 150)
+        }
+    }
+
     override fun onDestroy() {
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
