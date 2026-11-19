@@ -14,8 +14,27 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell dumpsys webviewupdate | grep -i "current webview package" | tee "$OUT/webview.txt" || true
 
 status=0
+
+# ---- Wird OfficeDrax zum Öffnen angeboten? (Liste „Öffnen mit“ bzw. Standard-App)
+check_offer() { # Beschreibung, erwartet (yes/no), Pfad, MIME
+  out=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "content://com.example.files$3" -t "$4" 2>&1)
+  if echo "$out" | grep -q "$PKG/"; then got=yes; else got=no; fi
+  echo "OFFER $1: $got (erwartet $2)"
+  if [ "$got" != "$2" ]; then status=1; fi
+}
+check_offer "Word (DOCX)" yes /Download/Bericht.docx application/vnd.openxmlformats-officedocument.wordprocessingml.document
+check_offer "Excel (XLSX)" yes /Download/Liste.xlsx application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+check_offer "PowerPoint (PPTX)" yes /Download/Folien.pptx application/vnd.openxmlformats-officedocument.presentationml.presentation
+check_offer "Word alt (DOC)" yes /Download/Alt.doc application/msword
+check_offer "Bildschirmpraesentation (PPSX)" yes /x/Show.ppsx application/vnd.openxmlformats-officedocument.presentationml.slideshow
+check_offer "Makro-Dokument (DOCM)" yes /x/Makro.docm application/vnd.ms-word.document.macroEnabled.12
+check_offer "DOCX als octet-stream" yes /Download/Bericht.final.v2.docx application/octet-stream
+check_offer "XLSX als octet-stream, Grossbuchstaben" yes /0/WhatsApp/LISTE.XLSX application/octet-stream
+check_offer "PPTX als zip" yes /mail/att/Folien.pptx application/zip
+check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
+check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant; do
   KIND=${CASE%%:*}
   MODE=${CASE##*:}
   TAG="$KIND-$MODE"
@@ -51,6 +70,10 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture;
   log=$(adb logcat -d -s OfficeDraxTest:*)
   pdf_ok=$(echo "$log" | grep "autotest-pdf" | grep -c "magic=%PDF")
   native_ok=$(echo "$log" | grep "autotest-native" | grep -c "magic=PK")
+  # Varianten (DOCM/XLTX/PPSX) werden als DOCX/XLSX/PPTX gespeichert.
+  if [ "$MODE" = variant ] && ! echo "$log" | grep "autotest-native" | grep -q "name=Beispiel\.\(docx\|xlsx\|pptx\) "; then
+    echo "Variante nicht als OOXML gespeichert ($TAG)"; status=1
+  fi
   pdf_bytes=$(echo "$log" | grep "autotest-pdf" | sed -n 's/.*bytes=\([0-9]*\).*/\1/p' | head -1)
   open_ms=$(echo "$log" | sed -n 's/.*openMs=\([0-9]*\).*/\1/p' | head -1)
   echo "CHECK $TAG pdf=$pdf_ok native=$native_ok pdf_bytes=${pdf_bytes:-0} openMs=${open_ms:-?}"

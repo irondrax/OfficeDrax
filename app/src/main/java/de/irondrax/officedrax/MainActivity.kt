@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
+import android.provider.Settings
 import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
@@ -30,6 +31,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
@@ -46,6 +48,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyText: TextView
     private var filter: DocKind? = null
     private var webViewWarmed = false
+    private lateinit var defaultCard: View
+
+    /** Laufende Einrichtung als Standard-App: welche Art und welcher Schritt. */
+    private var pendingDefault: DocKind? = null
+    private var pendingStep: String? = null // "clear" = in App-Infos der anderen App, "choose" = Auswahldialog
 
     private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -68,6 +75,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                R.id.action_default_apps -> showDefaultApps()
                 R.id.action_settings -> showSettings()
                 R.id.action_about -> showAbout()
                 R.id.action_clear_recent -> {
@@ -99,6 +107,17 @@ class MainActivity : AppCompatActivity() {
             refresh()
         }
 
+        defaultCard = findViewById(R.id.defaultCard)
+        findViewById<MaterialButton>(R.id.defaultSetup).setOnClickListener { showDefaultApps() }
+        findViewById<MaterialButton>(R.id.defaultLater).setOnClickListener {
+            prefs.defaultCardDismissed = true
+            defaultCard.visibility = View.GONE
+        }
+        if (savedInstanceState != null) {
+            pendingDefault = savedInstanceState.getString("pendingDefault")?.let { runCatching { DocKind.valueOf(it) }.getOrNull() }
+            pendingStep = savedInstanceState.getString("pendingStep")
+        }
+
         val fab = findViewById<ExtendedFloatingActionButton>(R.id.fabOpen)
         fab.setOnClickListener { openDocument.launch(Formats.pickerMimeTypes) }
 
@@ -121,6 +140,106 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refresh()
         prewarmWebView()
+        continueDefaultSetup()
+        updateDefaultCard()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("pendingDefault", pendingDefault?.name)
+        outState.putString("pendingStep", pendingStep)
+    }
+
+    // ---------------------------------------------------------------- Standard-App
+
+    private fun updateDefaultCard() {
+        defaultCard.visibility =
+            if (!prefs.defaultCardDismissed && !DefaultApps.allOurs(this)) View.VISIBLE else View.GONE
+    }
+
+    private fun kindFiles(kind: DocKind) = getString(R.string.default_files, getString(kind.label))
+
+    private fun showDefaultApps() {
+        val kinds = DocKind.values()
+        val items = kinds.map { kind ->
+            val status = when (val s = DefaultApps.status(this, kind)) {
+                is DefaultApps.Status.Ours -> getString(R.string.default_status_ours)
+                is DefaultApps.Status.None -> getString(R.string.default_status_none)
+                is DefaultApps.Status.Other -> getString(R.string.default_status_other, s.label)
+            }
+            kindFiles(kind) + "\n" + status
+        }.toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.default_dialog_title)
+            .setItems(items) { _, which -> setupDefault(kinds[which]) }
+            .setPositiveButton(R.string.ok, null)
+            .show()
+    }
+
+    private fun setupDefault(kind: DocKind) {
+        when (val status = DefaultApps.status(this, kind)) {
+            is DefaultApps.Status.Ours -> snack(getString(R.string.default_already, getString(kind.label)))
+            is DefaultApps.Status.None -> {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.default_choose_title)
+                    .setMessage(getText(R.string.default_choose_text))
+                    .setPositiveButton(R.string.ok) { _, _ -> launchChooser(kind) }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+            is DefaultApps.Status.Other -> {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(getString(R.string.default_other_title, getString(kind.label), status.label))
+                    .setMessage(R.string.default_other_text)
+                    .setPositiveButton(R.string.default_open_settings) { _, _ ->
+                        pendingDefault = kind
+                        pendingStep = "clear"
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                                    .setData(Uri.fromParts("package", status.packageName, null)),
+                            )
+                        } catch (_: Exception) {
+                            pendingDefault = null
+                            startActivity(Intent(Settings.ACTION_SETTINGS))
+                        }
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
+    }
+
+    /** Öffnet eine Beispieldatei – Android zeigt dann „Öffnen mit … / Immer“. */
+    private fun launchChooser(kind: DocKind) {
+        pendingDefault = kind
+        pendingStep = "choose"
+        try {
+            startActivity(
+                DefaultApps.viewIntent(this, kind).putExtra(EditorActivity.EXTRA_SETUP_DEFAULT, kind.name),
+            )
+        } catch (e: Exception) {
+            pendingDefault = null
+            snack(e.message ?: "")
+        }
+    }
+
+    /** Nach Rückkehr aus App-Infos bzw. Auswahldialog: Ergebnis prüfen und ggf. weiterführen. */
+    private fun continueDefaultSetup() {
+        val kind = pendingDefault ?: return
+        val step = pendingStep
+        pendingDefault = null
+        pendingStep = null
+        when (val status = DefaultApps.status(this, kind)) {
+            is DefaultApps.Status.Ours -> snack(getString(R.string.default_done, getString(kind.label)))
+            is DefaultApps.Status.None ->
+                if (step == "clear") launchChooser(kind) else snack(getString(R.string.default_not_set))
+            is DefaultApps.Status.Other -> snack(getString(R.string.default_still_other, status.label))
+        }
+    }
+
+    private fun snack(message: String) {
+        Snackbar.make(findViewById(R.id.root), message, Snackbar.LENGTH_LONG).show()
     }
 
     /**

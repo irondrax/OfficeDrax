@@ -9,4 +9,9 @@ class Prefs(context: Context) {
     var editorFollowsSystemTheme: Boolean
         get() = sp.getBoolean("editor_system_theme", false)
         set(value) = sp.edit().putBoolean("editor_system_theme", value).apply()
+
+    /** Hinweiskarte „Als Standard-App festlegen“ ausgeblendet. */
+    var defaultCardDismissed: Boolean
+        get() = sp.getBoolean("default_card_dismissed", false)
+        set(value) = sp.edit().putBoolean("default_card_dismissed", value).apply()
 }

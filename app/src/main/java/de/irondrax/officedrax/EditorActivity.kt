@@ -66,6 +66,9 @@ class EditorActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_NEW_KIND = "de.irondrax.officedrax.NEW_KIND"
         const val EXTRA_AUTOTEST = "de.irondrax.officedrax.AUTOTEST"
+
+        /** Aufruf aus „Als Standard-App festlegen“: nur die Auswahl übernehmen, nichts öffnen. */
+        const val EXTRA_SETUP_DEFAULT = "de.irondrax.officedrax.SETUP_DEFAULT"
         private const val TAG = "OfficeDrax"
         private const val TEST_TAG = "OfficeDraxTest"
 
@@ -161,6 +164,11 @@ class EditorActivity : AppCompatActivity() {
         prefs = Prefs(this)
         if (!prefs.editorFollowsSystemTheme) delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_NO
         super.onCreate(savedInstanceState)
+        if (intent.hasExtra(EXTRA_SETUP_DEFAULT)) {
+            // Die Wahl im Dialog „Öffnen mit“ ist damit gespeichert; zurück zur Startseite.
+            finish()
+            return
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -225,6 +233,15 @@ class EditorActivity : AppCompatActivity() {
             val asset = if (autotest == "fixture") {
                 docName = "Beispiel.${kind.defaultExt}"
                 "officedrax/test/sample.${kind.defaultExt}"
+            } else if (autotest == "variant") {
+                // Testet Varianten wie DOCM/XLTX/PPSX (Öffnen unter Grundendung, Speichern als OOXML).
+                val ext = when (kind) {
+                    DocKind.WORD -> "docm"
+                    DocKind.CELL -> "xltx"
+                    DocKind.SLIDE -> "ppsx"
+                }
+                docName = "Beispiel.$ext"
+                "officedrax/test/sample.$ext"
             } else {
                 "officedrax/templates/blank.${kind.defaultExt}"
             }
@@ -238,6 +255,11 @@ class EditorActivity : AppCompatActivity() {
         } ?: return false
 
         var name = queryDisplayName(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Dokument"
+        if (!Formats.isSupported(name)) {
+            // Manche Apps liefern keinen Anzeigenamen, aber die Endung steht im Pfad.
+            val fromPath = uri.lastPathSegment?.substringAfterLast('/')
+            if (fromPath != null && Formats.isSupported(fromPath)) name = fromPath
+        }
         if (!Formats.isSupported(name)) {
             val ext = Formats.extOfMime(intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull())
             if (ext != null && Formats.kindOfExt(ext) != null) name = "$name.$ext"
@@ -278,7 +300,9 @@ class EditorActivity : AppCompatActivity() {
     }
 
     /** Lädt die Host-Seite, die den Editor startet und die Datei öffnet. */
-    private fun loadEditor(source: AppServer.Source, name: String) {
+    private fun loadEditor(source: AppServer.Source, fileName: String) {
+        // Varianten (DOCM, PPSX, XLTX …) liest die Engine unter der Grundendung.
+        val name = Formats.baseName(fileName) + "." + Formats.editorExt(Formats.ext(fileName))
         currentSource = source
         editorName = name
         opened = false
