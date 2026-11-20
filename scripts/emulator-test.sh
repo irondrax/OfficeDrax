@@ -55,7 +55,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ $swiped = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-before"; then
       # Mit dem Finger nach oben wischen (Dokument soll nach unten scrollen).
       adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
-      adb shell input swipe 540 1750 540 950 350
+      # leicht schräg: bei voller Breite darf sich die Seite dabei nicht seitlich verschieben
+      adb shell input swipe 600 1750 470 950 350
       swiped=1
     fi
     if [ $shot_mobile = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-after"; then
@@ -107,6 +108,9 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
       if [ "${sb:-1}" != 0 ]; then echo "Bildlaufleiste sichtbar ($TAG)"; status=1; fi
       if [ -z "$z" ] || [ -z "$fz" ] || ! awk "BEGIN{d=$z-$fz; if (d<0) d=-d; exit !(d < 0.5)}"; then echo "Nicht auf voller Breite geöffnet ($TAG)"; status=1; fi
       if [ -z "$pl" ] || ! awk "BEGIN{d=$pl; if (d<0) d=-d; exit !(d < 2)}"; then echo "Seite nicht bündig ($TAG)"; status=1; fi
+      pl2=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"pageLeft\\":\(-\{0,1\}[0-9.]*\).*/\1/p' | head -1)
+      echo "CHECK $TAG pageLeft nach schraegem Wischen=${pl2:-?}"
+      if [ -z "$pl2" ] || ! awk "BEGIN{d=$pl2; if (d<0) d=-d; exit !(d < 2)}"; then echo "Seite seitlich verschoben ($TAG)"; status=1; fi
     fi
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi

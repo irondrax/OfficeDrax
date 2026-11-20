@@ -361,7 +361,15 @@
       return w ? { v: w.m_oScrollVerApi, h: w.m_oScrollHorApi } : {};
     }
 
+    /** Steht das Dokument auf voller Breite (oder darunter)? Dann gibt es nichts seitlich zu verschieben. */
+    function atFit() {
+      if (kind === 'cell') return false;
+      var fit = fitZoom();
+      return !!fit && getZoom() <= fit + 0.3;
+    }
+
     function scrollBy(dx, dy) {
+      if (dx && atFit()) dx = 0; // volle Breite: kein seitliches Verschieben
       try {
         var s = scrollApis();
         if (dy && s.v) s.v.scrollByY(dy);
@@ -421,6 +429,11 @@
       } catch (e) {
         return null;
       }
+    }
+
+    /** Bei voller Breite die Seite bündig halten (z. B. nachdem der Editor zum Cursor gescrollt hat). */
+    function keepAligned() {
+      if (atFit()) alignLeft();
     }
 
     /** Bei voller Breite: Seite bündig an den linken Rand schieben (kein Versatz, nichts abgeschnitten). */
@@ -725,6 +738,7 @@
         vy *= decay;
         if (Math.abs(vx) < 0.02 && Math.abs(vy) < 0.02) {
           fling = 0;
+          keepAligned();
           return;
         }
         scrollBy(vx * dt, vy * dt);
@@ -805,6 +819,10 @@
         if (state.mode === 'pending' && Math.hypot(dx, dy) > MOVE_SLOP) {
           clearTimeout(state.timer);
           state.mode = 'scroll';
+          // Achse festlegen wie in Office-Apps: überwiegend senkrecht = nur senkrecht scrollen.
+          var ax = Math.abs(dx);
+          var ay = Math.abs(dy);
+          state.axis = ay > ax * 1.3 ? 'y' : ax > ay * 1.3 ? 'x' : 'xy';
         } else if (state.mode === 'hold' && Math.hypot(dx, dy) > MOVE_SLOP) {
           state.mode = 'select';
           setKeyboard(false);
@@ -812,8 +830,8 @@
         }
         if (state.mode === 'scroll') {
           var now2 = performance.now();
-          var mx = state.last.clientX - p.clientX;
-          var my = state.last.clientY - p.clientY;
+          var mx = state.axis === 'y' ? 0 : state.last.clientX - p.clientX;
+          var my = state.axis === 'x' ? 0 : state.last.clientY - p.clientY;
           var dt = Math.max(1, now2 - state.t);
           state.vx = 0.7 * (mx / dt) + 0.3 * state.vx;
           state.vy = 0.7 * (my / dt) + 0.3 * state.vy;
@@ -851,6 +869,7 @@
       }
       if (s.mode === 'scroll') {
         if (performance.now() - s.t < 80 && (Math.abs(s.vx) > 0.15 || Math.abs(s.vy) > 0.15)) startFling(s.vx, s.vy);
+        else keepAligned();
       } else if (s.mode === 'select') {
         fire('pointerup', s.last, s.target, 0);
       } else if (s.mode === 'hold') {
@@ -878,6 +897,9 @@
         setKeyboard(kind !== 'cell' || isDouble);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
+        // Der Editor scrollt beim Tippen evtl. seitlich zum Cursor – bei voller Breite zurück.
+        setTimeout(keepAligned, 30);
+        setTimeout(keepAligned, 250);
       }
     }
 
@@ -926,6 +948,7 @@
         var widthChanged = lastFit && Math.abs(fit - lastFit) > 0.3;
         lastFit = fit;
         if (z < fit - 0.3 || (widthChanged && fitMode)) fitWidth();
+        else if (z <= fit + 0.3 && !state && !fling) keepAligned();
         else if (!widthChanged && fitMode && Math.abs(z - fit) > 0.3) fitMode = false; // Zoom-Knopf benutzt
       }, 500);
     }
