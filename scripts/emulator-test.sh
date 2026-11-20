@@ -97,6 +97,17 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if echo "$log" | grep "state-after" | grep -q '\\"printButton\\":true'; then echo "Drucken-Knopf sichtbar ($TAG)"; status=1; fi
     if echo "$log" | grep "state-after" | grep -q '\\"copyButton\\":true'; then echo "Kopieren-Knopf sichtbar ($TAG)"; status=1; fi
     if echo "$log" | grep "state-after" | grep -q '\\"statusZoom\\":true'; then echo "Untere Leiste sichtbar ($TAG)"; status=1; fi
+    if [ "$KIND" != CELL ]; then
+      # Word/PowerPoint: keine Bildlaufleiste, beim Öffnen exakt volle Breite, Seite bündig links.
+      sb=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"scrollbar\\":\([0-9]*\).*/\1/p' | head -1)
+      z=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"zoom\\":\([0-9.]*\).*/\1/p' | head -1)
+      fz=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"fitZoom\\":\([0-9.]*\).*/\1/p' | head -1)
+      pl=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"pageLeft\\":\(-\{0,1\}[0-9.]*\).*/\1/p' | head -1)
+      echo "CHECK $TAG scrollbar=${sb:-?} zoom=${z:-?} fit=${fz:-?} pageLeft=${pl:-?}"
+      if [ "${sb:-1}" != 0 ]; then echo "Bildlaufleiste sichtbar ($TAG)"; status=1; fi
+      if [ -z "$z" ] || [ -z "$fz" ] || ! awk "BEGIN{d=$z-$fz; if (d<0) d=-d; exit !(d < 0.5)}"; then echo "Nicht auf voller Breite geöffnet ($TAG)"; status=1; fi
+      if [ -z "$pl" ] || ! awk "BEGIN{d=$pl; if (d<0) d=-d; exit !(d < 2)}"; then echo "Seite nicht bündig ($TAG)"; status=1; fi
+    fi
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi

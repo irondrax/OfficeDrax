@@ -8,7 +8,7 @@ DOCX, XLSX und PPTX** – komplett offline auf dem Gerät.
 | **Bearbeiten & speichern** | DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT, CSV |
 | **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT sowie DOCM, DOTX, XLSM, XLTX, PPTM, PPSX, POTX |
 | **Export** | PDF, sowie jedes der obigen Formate („Speichern unter …“) |
-| **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout), stufenlos zoombar mit zwei Fingern |
+| **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout). Word und PowerPoint öffnen auf voller Bildschirmbreite; mit zwei Fingern lässt sich hineinzoomen (nicht kleiner als volle Breite). Keine Bildlaufleisten – gescrollt wird mit dem Finger. |
 | **Weiteres** | Drucken (Android-Druckdienst), Teilen, „Nur lesen“-Modus, „Zuletzt verwendet“, „Öffnen mit …“ aus anderen Apps |
 
 ## Warum die Kompatibilität hoch ist

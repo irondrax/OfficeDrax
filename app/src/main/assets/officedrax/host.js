@@ -119,13 +119,22 @@
     return new Promise(function (resolve) {
       (function check() {
         var ready = false;
+        var w = null;
         try {
-          var w = vendorWindow();
+          w = vendorWindow();
           var api = w && w.Asc && w.Asc.editor;
           ready = !!(api && api.isDocumentLoadComplete && api.isLoadFullApi !== false &&
             !(api.isLongAction && api.isLongAction()));
         } catch (e) {}
-        if (ready) return setTimeout(function () { resolve(true); }, 80);
+        if (ready) {
+          // Word/PowerPoint: auf volle Breite stellen, bevor das Dokument sichtbar wird.
+          try {
+            if (w.__officedraxTouch && w.__officedraxTouch.fitWidth && w.__officedraxTouch.fitWidth()) {
+              return setTimeout(function () { resolve(true); }, 150);
+            }
+          } catch (e) {}
+          return setTimeout(function () { resolve(true); }, 80);
+        }
         if (Date.now() - start > timeoutMs) return resolve(false);
         setTimeout(check, 50);
       })();

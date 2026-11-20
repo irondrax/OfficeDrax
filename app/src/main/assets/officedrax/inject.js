@@ -286,6 +286,28 @@
     }, 50);
   }
 
+  /**
+   * Word/PowerPoint reservieren rechts und unten eine feste Breite für ihre Bildlaufleisten
+   * (gesetzt im Konstruktor, bevor die Oberfläche aufgebaut wird). Gescrollt wird hier mit dem
+   * Finger – die Breite wird daher schon beim Setzen auf 0 umgelenkt, sodass der Editor sein
+   * Layout von Anfang an ohne Leisten berechnet.
+   */
+  function removeScrollbars() {
+    ['ScrollsWidthPx', 'ScrollWidthPx', 'ScrollWidthMm'].forEach(function (name) {
+      try {
+        Object.defineProperty(Object.prototype, name, {
+          configurable: true,
+          get: function () {
+            return undefined;
+          },
+          set: function () {
+            Object.defineProperty(this, name, { value: 0, writable: true, configurable: true, enumerable: true });
+          },
+        });
+      } catch (e) {}
+    });
+  }
+
   // ---------------------------------------------------------------- Tastatur
 
   /** Die Bildschirmtastatur nur zeigen, wenn ins Dokument getippt wurde. */
@@ -309,6 +331,8 @@
     var MOVE_SLOP = 10;
     var LONG_PRESS_MS = 450;
     var ZOOM_RANGE = { word: [25, 400], slide: [15, 400], cell: [50, 300] }[kind];
+    var MAX_FIT_FACTOR = 8; // höchstens 8-fach über „volle Breite“
+    var fitMode = kind !== 'cell'; // Word/PowerPoint starten mit voller Breite
     var state = null;
     var pinch = null;
     var touches = {};
@@ -345,6 +369,82 @@
       } catch (e) {}
     }
 
+    /** Zoom, bei dem die Seite/Folie genau die Bildschirmbreite füllt (Word/PowerPoint). */
+    function fitZoom() {
+      var a = editor();
+      if (!a || !a.WordControl || kind === 'cell') return null;
+      try {
+        var w = a.WordControl;
+        var viewMm = w.m_oEditor.AbsolutePosition.R - w.m_oEditor.AbsolutePosition.L;
+        var pageMm;
+        if (kind === 'slide') {
+          // Folienbreite; ohne sie (Dokument noch nicht fertig) lieber gar nicht anpassen.
+          if (!w.m_oLogicDocument || typeof w.m_oLogicDocument.GetWidthMM !== 'function') return null;
+          pageMm = w.m_oLogicDocument.GetWidthMM();
+        } else {
+          pageMm = w.m_dDocumentPageWidth; // breiteste Seite des Dokuments
+        }
+        if (!(viewMm > 0) || !(pageMm > 0)) return null;
+        return (100 * viewMm) / pageMm;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function zoomLimits() {
+      var fit = fitZoom();
+      if (fit) return [fit, Math.min(ZOOM_RANGE[1], fit * MAX_FIT_FACTOR)];
+      return ZOOM_RANGE;
+    }
+
+    /**
+     * „An Breite anpassen“ des Editors lässt 10 mm Rand. Auf die exakte volle Breite
+     * umleiten – gilt für den Knopf im Reiter „Ansicht“ und für interne Aufrufe.
+     */
+    function patchFitToWidth() {
+      var a = editor();
+      if (!a || kind === 'cell' || a.__officedraxFit || typeof a.zoomFitToWidth !== 'function') return;
+      a.__officedraxFit = true;
+      a.zoomFitToWidth = function () {
+        fitWidth();
+      };
+    }
+
+    /** Linke Kante der Seite/Folie im Bild (CSS-Pixel relativ zur Dokumentfläche). */
+    function pageLeft() {
+      var a = editor();
+      try {
+        var d = a.WordControl.m_oDrawingDocument;
+        if (kind === 'slide') return d.SlideCurrectRect ? d.SlideCurrectRect.left : null;
+        var page = d.m_arrPages[d.m_lDrawingFirst];
+        return page && page.drawingPage ? page.drawingPage.left : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /** Bei voller Breite: Seite bündig an den linken Rand schieben (kein Versatz, nichts abgeschnitten). */
+    function alignLeft() {
+      var left = pageLeft();
+      var apis = scrollApis();
+      if (left == null || !apis.h || Math.abs(left) < 0.5) return;
+      try {
+        apis.h.scrollByX(left);
+      } catch (e) {}
+    }
+
+    /** Auf volle Breite stellen (Standard beim Öffnen, nach dem Drehen, beim Rauszoomen). */
+    function fitWidth() {
+      patchFitToWidth();
+      var fit = fitZoom();
+      if (!fit) return false;
+      fitMode = true;
+      if (Math.abs(getZoom() - fit) > 0.05) setZoom(fit);
+      alignLeft();
+      setTimeout(alignLeft, 60);
+      return true;
+    }
+
     function getZoom() {
       var a = editor();
       try {
@@ -358,7 +458,9 @@
     function setZoom(percent) {
       var a = editor();
       if (!a) return;
-      var p = Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], Math.round(percent)));
+      var limits = zoomLimits();
+      var p = Math.max(limits[0], Math.min(limits[1], percent));
+      if (kind === 'cell') p = Math.round(p);
       try {
         if (a.wb && a.asc_setZoom) a.asc_setZoom(p / 100);
         else if (a.zoom) a.zoom(p);
@@ -439,6 +541,7 @@
         fy = rect.height / 2;
       }
       var zoom = getZoom();
+      var limits = zoomLimits();
       var snap = createSnapshot(el);
       if (snap) snap.canvas.style.transformOrigin = fx + 'px ' + fy + 'px';
       pinch = {
@@ -447,8 +550,8 @@
         fy: fy,
         dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
         zoom: zoom,
-        min: ZOOM_RANGE[0] / zoom,
-        max: ZOOM_RANGE[1] / zoom,
+        min: Math.min(1, limits[0] / zoom),
+        max: Math.max(1, limits[1] / zoom),
         ratio: 1,
         raf: 0,
       };
@@ -527,7 +630,7 @@
           if (apis.v) apis.v.scrollByY(wantY - (apis.v.scrollVCurrentY || 0));
           // Waagerecht: nur wenn die Seite breiter als der Bildschirm ist.
           var r = d.m_arrPages[d.m_lDrawingFirst] && d.m_arrPages[d.m_lDrawingFirst].drawingPage;
-          if (r && apis.h) {
+          if (r && apis.h && !fitMode) {
             var x = apis.h.scrollHCurrentX || 0;
             var wantLeft = p.fx - anchor.rx * (r.right - r.left);
             apis.h.scrollByX(r.left - wantLeft);
@@ -549,14 +652,22 @@
       pinch = null;
       if (!p) return;
       if (p.raf) cancelAnimationFrame(p.raf);
-      var target = Math.round(p.zoom * p.ratio);
-      if (Math.abs(target - p.zoom) < 1) {
+      var target = p.zoom * p.ratio;
+      var fit = fitZoom();
+      // Nahe an „volle Breite“ einrasten
+      if (fit && target <= fit * 1.04) target = fit;
+      fitMode = !!fit && target === fit;
+      if (Math.abs(target - p.zoom) < 0.5) {
         removeSnapshot();
         return;
       }
       var anchor = captureAnchor(p);
       setZoom(target);
       restoreAnchor(p, anchor, getZoom() / p.zoom);
+      if (fitMode) {
+        alignLeft();
+        setTimeout(alignLeft, 60);
+      }
       // Die Momentaufnahme erst entfernen, wenn der Editor neu gezeichnet hat
       // (sein Zeichentakt läuft über Timer; zwei Bilder später ist er sicher durch).
       var snap = p.snap;
@@ -796,6 +907,29 @@
       true,
     );
 
+    if (kind !== 'cell') {
+      var resizeTimer = 0;
+      window.addEventListener('resize', function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          if (fitMode) fitWidth();
+        }, 200);
+      });
+      // Zoom-Knöpfe des Editors (Reiter „Ansicht“) dürfen nicht unter „volle Breite“ gehen;
+      // ändert sich die verfügbare Breite (Drehen), bleibt „volle Breite“ erhalten.
+      var lastFit = 0;
+      setInterval(function () {
+        patchFitToWidth();
+        var fit = fitZoom();
+        if (!fit || pinch || !(window.Asc && Asc.editor && Asc.editor.isDocumentLoadComplete)) return;
+        var z = getZoom();
+        var widthChanged = lastFit && Math.abs(fit - lastFit) > 0.3;
+        lastFit = fit;
+        if (z < fit - 0.3 || (widthChanged && fitMode)) fitWidth();
+        else if (!widthChanged && fitMode && Math.abs(z - fit) > 0.3) fitMode = false; // Zoom-Knopf benutzt
+      }, 500);
+    }
+
     // Nach dem Zurückkehren in die App kann Android den Inhalt der Zeichenflächen verwerfen
     // (dann bleiben sie leer oder zeigen Reste) – deshalb in diesen Fällen neu zeichnen.
     document.addEventListener('visibilitychange', function () {
@@ -820,6 +954,9 @@
       snapshotActive: function () {
         return !!snapshot;
       },
+      fitWidth: fitWidth,
+      fitZoom: fitZoom,
+      pageLeft: pageLeft,
     };
   }
 
@@ -837,6 +974,12 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
+    s.fitZoom = window.__officedraxTouch && window.__officedraxTouch.fitZoom ? window.__officedraxTouch.fitZoom() : null;
+    s.pageLeft = window.__officedraxTouch && window.__officedraxTouch.pageLeft ? window.__officedraxTouch.pageLeft() : null;
+    s.scrollbar = (function () {
+      var el = document.getElementById('id_panel_right');
+      return el ? el.offsetWidth : null;
+    })();
     var surface = document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : 'id_main_view');
     s.surfaceTransform = surface ? surface.style.transform || '' : null;
     s.leftMenu = visible('#left-menu');
@@ -858,5 +1001,8 @@
 
   // Erst ganz am Ende starten – alle Konstanten oben müssen bereits definiert sein.
   if (isEditorPage) installConfigHook();
-  if (isVendorFrame) installVendorTweaks();
+  if (isVendorFrame) {
+    if (kind !== 'cell') removeScrollbars();
+    installVendorTweaks();
+  }
 })();
