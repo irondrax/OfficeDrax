@@ -42,12 +42,19 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        /** Öffnet beim Start direkt die Design-Auswahl (CI-Bildschirmfoto). */
+        const val EXTRA_SHOW_DESIGN = "de.irondrax.officedrax.SHOW_DESIGN"
+    }
+
     private lateinit var prefs: Prefs
     private lateinit var recents: RecentStore
     private lateinit var adapter: RecentAdapter
     private lateinit var emptyText: TextView
     private var filter: DocKind? = null
     private var webViewWarmed = false
+    private var designSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
+    private var reopenDesign = false
     private lateinit var defaultCard: View
 
     /** Laufende Einrichtung als Standard-App: welche Art und welcher Schritt. */
@@ -62,16 +69,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        prefs = Prefs(this)
+        Design.applyTo(this, prefs)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContentView(R.layout.activity_main)
-        prefs = Prefs(this)
         recents = RecentStore(this)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        val bar = Design.barColor(this, prefs, null)
+        toolbar.setBackgroundColor(bar)
+        findViewById<View>(R.id.appBar).setBackgroundColor(bar)
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
@@ -113,6 +124,9 @@ class MainActivity : AppCompatActivity() {
             prefs.defaultCardDismissed = true
             defaultCard.visibility = View.GONE
         }
+        if (savedInstanceState?.getBoolean("designOpen") == true || intent.getBooleanExtra(EXTRA_SHOW_DESIGN, false)) {
+            toolbar.post { showSettings() }
+        }
         if (savedInstanceState != null) {
             pendingDefault = savedInstanceState.getString("pendingDefault")?.let { runCatching { DocKind.valueOf(it) }.getOrNull() }
             pendingStep = savedInstanceState.getString("pendingStep")
@@ -148,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putString("pendingDefault", pendingDefault?.name)
         outState.putString("pendingStep", pendingStep)
+        outState.putBoolean("designOpen", reopenDesign || designSheet?.isShowing == true)
     }
 
     // ---------------------------------------------------------------- Standard-App
@@ -328,15 +343,10 @@ class MainActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Einstellungen
 
     private fun showSettings() {
-        val labels = arrayOf(getString(R.string.settings_theme_light), getString(R.string.settings_theme_system))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_theme)
-            .setSingleChoiceItems(labels, if (prefs.editorFollowsSystemTheme) 1 else 0) { d, which ->
-                prefs.editorFollowsSystemTheme = which == 1
-                d.dismiss()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        designSheet = DesignSheet(this, prefs) {
+            reopenDesign = true
+            recreate()
+        }.show()
     }
 
     private fun showAbout() {

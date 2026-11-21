@@ -69,6 +69,9 @@ class EditorActivity : AppCompatActivity() {
 
         /** Aufruf aus „Als Standard-App festlegen“: nur die Auswahl übernehmen, nichts öffnen. */
         const val EXTRA_SETUP_DEFAULT = "de.irondrax.officedrax.SETUP_DEFAULT"
+
+        /** Nur für den CI-Test: Design „FARBE:ERSCHEINUNGSBILD“ setzen, z. B. VIOLET:DARK. */
+        const val EXTRA_TEST_DESIGN = "de.irondrax.officedrax.TEST_DESIGN"
         private const val TAG = "OfficeDrax"
         private const val TEST_TAG = "OfficeDraxTest"
 
@@ -162,7 +165,12 @@ class EditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
-        if (!prefs.editorFollowsSystemTheme) delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_NO
+        intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.size == 2 }?.let { (accent, appearance) ->
+            prefs.accent = accent
+            prefs.appearance = appearance
+            Design.applyNightMode(prefs)
+        }
+        Design.applyTo(this, prefs)
         super.onCreate(savedInstanceState)
         if (intent.hasExtra(EXTRA_SETUP_DEFAULT)) {
             // Die Wahl im Dialog „Öffnen mit“ ist damit gespeichert; zurück zur Startseite.
@@ -322,6 +330,9 @@ class EditorActivity : AppCompatActivity() {
             .appendQueryParameter("name", name)
             .appendQueryParameter("ro", if (readOnly) "1" else "0")
             .appendQueryParameter("lang", editorLanguage())
+            // Design: Kopfzeilenfarbe und Oberfläche des Editors
+            .appendQueryParameter("hc", Design.hex(Design.barColor(this, prefs, kind)))
+            .appendQueryParameter("ui", Design.editorTheme(this, prefs))
             .build()
         webView.loadUrl(url.toString())
     }
@@ -790,7 +801,7 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun applyKindStyle() {
-        val color = ContextCompat.getColor(this, kind.color)
+        val color = Design.barColor(this, prefs, kind)
         appBar.setBackgroundColor(color)
         toolbar.setBackgroundColor(color)
         findViewById<ImageView>(R.id.loadingIcon).setImageResource(kind.icon)

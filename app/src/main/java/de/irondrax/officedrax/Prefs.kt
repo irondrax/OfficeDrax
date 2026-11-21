@@ -5,10 +5,16 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** true = Editor folgt dem System-Design (auch dunkel), false = immer hell. */
-    var editorFollowsSystemTheme: Boolean
-        get() = sp.getBoolean("editor_system_theme", false)
-        set(value) = sp.edit().putBoolean("editor_system_theme", value).apply()
+    /** Farbe (Design.Accent-Name). */
+    var accent: String
+        get() = sp.getString("accent", null) ?: "OFFICE"
+        set(value) = sp.edit().putString("accent", value).apply()
+
+    /** Erscheinungsbild (Design.Appearance-Name). Früher: „Editor folgt System“ (Ja/Nein). */
+    var appearance: String
+        get() = sp.getString("appearance", null)
+            ?: if (sp.getBoolean("editor_system_theme", false)) "SYSTEM" else "LIGHT"
+        set(value) = sp.edit().putString("appearance", value).apply()
 
     /** Hinweiskarte „Als Standard-App festlegen“ ausgeblendet. */
     var defaultCardDismissed: Boolean

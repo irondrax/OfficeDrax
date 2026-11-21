@@ -19,7 +19,25 @@
     <string name="kind_cell_hint">Excel · XLSX</string>
     <string name="kind_slide_hint">PowerPoint · PPTX</string>
 
-    <string name="menu_settings">Einstellungen</string>
+    <string name="menu_settings">Design</string>
+    <string name="design_title">Design</string>
+    <string name="design_color">Farbe</string>
+    <string name="design_appearance">Erscheinungsbild</string>
+    <string name="design_hint">Die Dokumentseiten bleiben immer weiß und originalgetreu.</string>
+    <string name="accent_office">Office</string>
+    <string name="accent_ocean">Ozean</string>
+    <string name="accent_petrol">Petrol</string>
+    <string name="accent_violet">Violett</string>
+    <string name="accent_bordeaux">Bordeaux</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_graphite">Graphit</string>
+    <string name="accent_dynamic">Material You</string>
+    <string name="appearance_light">Hell</string>
+    <string name="appearance_classic">Klassisch hell</string>
+    <string name="appearance_dark">Dunkel</string>
+    <string name="appearance_contrast">Dunkel, hoher Kontrast</string>
+    <string name="appearance_night">Nacht (Schwarz)</string>
+    <string name="appearance_system">Wie System</string>
     <string name="more_options">Weitere Optionen</string>
     <string name="menu_about">Über OfficeDrax</string>
     <string name="menu_default_apps">Als Standard-App festlegen</string>
@@ -80,9 +98,6 @@
 
     <string name="save_as_title">Speichern unter – Format wählen</string>
 
-    <string name="settings_theme">Editor-Design</string>
-    <string name="settings_theme_light">Hell (originalgetreu)</string>
-    <string name="settings_theme_system">Wie System (hell/dunkel)</string>
 
     <string name="about_text">OfficeDrax %1$s\n\nBearbeiten und Anzeigen von DOCX, XLSX und PPTX (sowie DOC, ODT, RTF, TXT, XLS, ODS, CSV, PPT, ODP) – komplett offline auf dem Gerät.\n\nDie Bearbeitung basiert auf den quelloffenen ONLYOFFICE-Editoren (sdkjs und web-apps, © Ascensio System SIA, AGPL-3.0) in der serverlosen Fassung des Projekts ranuts/document (AGPL-3.0) mit dem WebAssembly-Konverter x2t (cryptpad/onlyoffice-x2t-wasm). ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein offizielles ONLYOFFICE-Produkt.\n\nOfficeDrax steht ebenfalls unter der AGPL-3.0. Quellcode: github.com/irondrax/irondrax.github.io (Ordner OfficeDrax).</string>
 </resources>

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Erzeugt: Farbvarianten (Design › Farbe). Werte für helles Erscheinungsbild. -->
+<resources>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Office" parent="">
+        <item name="colorPrimary">#4A6491</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#DCE3F2</item>
+        <item name="colorOnPrimaryContainer">#13203A</item>
+        <item name="colorSecondary">#4A6491</item>
+        <item name="colorSecondaryContainer">#DCE3F2</item>
+        <item name="colorOnSecondaryContainer">#13203A</item>
+        <item name="colorTertiary">#4A6491</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Ocean" parent="">
+        <item name="colorPrimary">#0061A4</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D1E4FF</item>
+        <item name="colorOnPrimaryContainer">#001D36</item>
+        <item name="colorSecondary">#0061A4</item>
+        <item name="colorSecondaryContainer">#D1E4FF</item>
+        <item name="colorOnSecondaryContainer">#001D36</item>
+        <item name="colorTertiary">#0061A4</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Petrol" parent="">
+        <item name="colorPrimary">#006A60</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#9EF2E4</item>
+        <item name="colorOnPrimaryContainer">#00201C</item>
+        <item name="colorSecondary">#006A60</item>
+        <item name="colorSecondaryContainer">#9EF2E4</item>
+        <item name="colorOnSecondaryContainer">#00201C</item>
+        <item name="colorTertiary">#006A60</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Violet" parent="">
+        <item name="colorPrimary">#6750A4</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#EADDFF</item>
+        <item name="colorOnPrimaryContainer">#21005D</item>
+        <item name="colorSecondary">#6750A4</item>
+        <item name="colorSecondaryContainer">#EADDFF</item>
+        <item name="colorOnSecondaryContainer">#21005D</item>
+        <item name="colorTertiary">#6750A4</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Bordeaux" parent="">
+        <item name="colorPrimary">#9C4146</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFDADA</item>
+        <item name="colorOnPrimaryContainer">#40000A</item>
+        <item name="colorSecondary">#9C4146</item>
+        <item name="colorSecondaryContainer">#FFDADA</item>
+        <item name="colorOnSecondaryContainer">#40000A</item>
+        <item name="colorTertiary">#9C4146</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Orange" parent="">
+        <item name="colorPrimary">#8B5000</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFDCBE</item>
+        <item name="colorOnPrimaryContainer">#2C1600</item>
+        <item name="colorSecondary">#8B5000</item>
+        <item name="colorSecondaryContainer">#FFDCBE</item>
+        <item name="colorOnSecondaryContainer">#2C1600</item>
+        <item name="colorTertiary">#8B5000</item>
+    </style>
+    <style name="ThemeOverlay.OfficeDrax.Accent.Graphite" parent="">
+        <item name="colorPrimary">#4F5B62</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D3E4EC</item>
+        <item name="colorOnPrimaryContainer">#0B1D24</item>
+        <item name="colorSecondary">#4F5B62</item>
+        <item name="colorSecondaryContainer">#D3E4EC</item>
+        <item name="colorOnSecondaryContainer">#0B1D24</item>
+        <item name="colorTertiary">#4F5B62</item>
+    </style>
+</resources>

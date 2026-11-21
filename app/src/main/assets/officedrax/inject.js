@@ -20,6 +20,19 @@
       ? 'slide'
       : 'word';
 
+  // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
+  var design = (function () {
+    var out = { header: null, theme: null };
+    try {
+      var q = new URLSearchParams(window.top.location.search);
+      var hc = q.get('hc');
+      var ui = q.get('ui');
+      if (hc && /^#[0-9a-fA-F]{6}$/.test(hc)) out.header = hc;
+      if (ui && /^theme-[a-z-]+$/.test(ui)) out.theme = ui;
+    } catch (e) {}
+    return out;
+  })();
+
   // ---------------------------------------------------------------- überall
 
   // Kein Service Worker: Die Engine liegt bereits vollständig in der App.
@@ -136,6 +149,7 @@
       c.toolbarHideFileName = true;
       c.hideRulers = true;
       c.hideNotes = true;
+      if (design.theme) c.uiTheme = design.theme;
       layout.header = { users: false, save: false, editMode: false, user: false };
       // Untere Leiste: nur in Tabellen bleibt sie (Blattregister), siehe CSS unten.
       layout.statusBar = type === 'cell' ? { textLang: false, docLang: false, actionStatus: false } : false;
@@ -189,7 +203,23 @@
     '#status-zoom-box, #status-action, #status-number-of-sheet { display: none !important; }',
     // Gesten auf dem Dokument übernimmt OfficeDrax vollständig (inkl. Zoom).
     '#editor_sdk, #id_main_view, #ws-canvas-outer { touch-action: none !important; }',
+    // Kopfzeile in der Farbe des gewählten Designs.
+    design.header
+      ? 'html body, html body[class*="theme-"] { --toolbar-header-document: ' + design.header +
+        ' !important; --toolbar-header-spreadsheet: ' + design.header +
+        ' !important; --toolbar-header-presentation: ' + design.header + ' !important; }'
+      : '',
   ].join('\n');
+
+  // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
+  function ensureTheme() {
+    if (!design.theme) return;
+    try {
+      var themes = window.Common && Common.UI && Common.UI.Themes;
+      if (!themes || typeof themes.currentThemeId !== 'function' || typeof themes.setTheme !== 'function') return;
+      if (themes.currentThemeId() !== design.theme) themes.setTheme(design.theme);
+    } catch (e) {}
+  }
 
   function installVendorTweaks() {
     // Der Editor baut sein Dokument beim Start neu auf – das Stylesheet daher dauerhaft
@@ -251,6 +281,7 @@
       if (fontName && fontName.getAttribute('inputmode') !== 'none') fontName.setAttribute('inputmode', 'none');
       var fontSize = document.querySelector('#slot-field-fontsize input');
       if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
+      ensureTheme();
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
@@ -368,8 +399,26 @@
       return !!fit && getZoom() <= fit + 0.3;
     }
 
+    /**
+     * Der Editor zeichnet sonst höchstens alle 40 ms neu (25 Bilder/s). Beim Scrollen und
+     * Zoomen wird die Bremse gelöst – dann zeichnet er bei jedem Bild des Displays (60–120 Hz).
+     * Kurz nach dem Ende kehrt er zum sparsamen Takt zurück.
+     */
+    var boostTimer = 0;
+    function boostPaint() {
+      var a = editor();
+      var loop = a && a.WordControl && a.WordControl.paintMessageLoop;
+      if (!loop) return;
+      if (loop.isUseInterval) loop.isUseInterval = false;
+      clearTimeout(boostTimer);
+      boostTimer = setTimeout(function () {
+        loop.isUseInterval = true;
+      }, 600);
+    }
+
     function scrollBy(dx, dy) {
       if (dx && atFit()) dx = 0; // volle Breite: kein seitliches Verschieben
+      boostPaint();
       try {
         var s = scrollApis();
         if (dy && s.v) s.v.scrollByY(dy);
@@ -997,6 +1046,11 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
+    try {
+      s.uiTheme = Common.UI.Themes.currentThemeId();
+      var hdr = document.querySelector('.toolbar .tabs');
+      s.header = hdr ? getComputedStyle(hdr).backgroundColor : null;
+    } catch (e) {}
     s.fitZoom = window.__officedraxTouch && window.__officedraxTouch.fitZoom ? window.__officedraxTouch.fitZoom() : null;
     s.pageLeft = window.__officedraxTouch && window.__officedraxTouch.pageLeft ? window.__officedraxTouch.pageLeft() : null;
     s.scrollbar = (function () {

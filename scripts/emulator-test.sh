@@ -37,15 +37,19 @@ check_offer "PPTX als zip" yes /mail/att/Folien.pptx application/zip
 check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant; do
+# Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant WORD:fixture:VIOLET:DARK; do
   KIND=${CASE%%:*}
-  MODE=${CASE##*:}
-  TAG="$KIND-$MODE"
+  rest=${CASE#*:}
+  MODE=${rest%%:*}
+  DESIGN=""
+  case "$rest" in *:*) DESIGN=${rest#*:} ;; esac
+  TAG="$KIND-$MODE${DESIGN:+-${DESIGN%%:*}}"
   echo "==== $TAG ===="
   adb shell am force-stop $PKG
   adb logcat -c
   adb shell am start -W -n $PKG/.EditorActivity \
-    --es $PKG.NEW_KIND $KIND --es $PKG.AUTOTEST $MODE >/dev/null
+    --es $PKG.NEW_KIND $KIND --es $PKG.AUTOTEST $MODE ${DESIGN:+--es $PKG.TEST_DESIGN $DESIGN} >/dev/null
   result=TIMEOUT
   shot_mobile=0
   swiped=0
@@ -116,5 +120,19 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
   fi
+  if [ -n "$DESIGN" ]; then
+    # Editor-Oberfläche dunkel, Kopfzeile in der Design-Farbe (Violett, abgedunkelt) statt Word-Blau.
+    if ! echo "$log" | grep "state-after" | grep -q 'uiTheme\\":\\"theme-dark'; then echo "Dunkles Design nicht aktiv ($TAG)"; status=1; fi
+    hdr=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"header\\":\\"\([^\\]*\)\\".*/\1/p' | head -1)
+    echo "CHECK $TAG header=${hdr:-?}"
+    if [ -z "$hdr" ] || echo "$hdr" | grep -q "43, 87, 154"; then echo "Kopfzeilenfarbe nicht übernommen ($TAG)"; status=1; fi
+  fi
 done
+
+# Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/null
+sleep 4
+adb exec-out screencap -p > "$OUT/design-sheet.png"
+if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK design-sheet ok"; else echo "Startseite mit Design-Dialog nicht aktiv"; status=1; fi
 exit $status

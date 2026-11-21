@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent_bar_office">#2F3E5C</color>
+    <color name="accent_bar_ocean">#005A9C</color>
+    <color name="accent_bar_petrol">#00695C</color>
+    <color name="accent_bar_violet">#5B3FA8</color>
+    <color name="accent_bar_bordeaux">#8E2A3B</color>
+    <color name="accent_bar_orange">#B4580A</color>
+    <color name="accent_bar_graphite">#37474F</color>
+</resources>
