@@ -144,6 +144,14 @@ class EditorActivity : AppCompatActivity() {
             }
         }
 
+    private val signatures by lazy { SignatureStore(this) }
+
+    /** Unterschrift aus einer Bilddatei (PNG, JPG, WebP …) importieren. */
+    private val signatureImageLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importSignature(uri)
+        }
+
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val callback = fileChooserCallback ?: return@registerForActivityResult
@@ -256,6 +264,7 @@ class EditorActivity : AppCompatActivity() {
                     DocKind.WORD -> "docm"
                     DocKind.CELL -> "xltx"
                     DocKind.SLIDE -> "ppsx"
+                    DocKind.PDF -> "pdf"
                 }
                 docName = "Beispiel.$ext"
                 "officedrax/test/sample.$ext"
@@ -576,6 +585,10 @@ class EditorActivity : AppCompatActivity() {
                 }
                 snack(getString(R.string.save_failed, message))
             }
+            "imageInserted" -> {
+                if (autotest != null) Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST signature-inserted")
+                else snack(getString(R.string.signature_inserted))
+            }
             "error" -> {
                 val message = data.optString("message")
                 Log.w(TAG, "Editor-Fehler: $message")
@@ -794,6 +807,7 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share_pdf -> requestExport("pdf", "sharepdf")
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
+            R.id.action_signature -> showSignatures()
             R.id.action_read_mode -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "readonly").put("value", !readOnly))
             }
@@ -822,6 +836,11 @@ class EditorActivity : AppCompatActivity() {
 
         val menu = toolbar.menu
         menu.findItem(R.id.action_read_mode)?.isChecked = readOnly
+        val isPdf = kind == DocKind.PDF
+        menu.findItem(R.id.action_signature)?.isVisible = isPdf
+        // Bei PDFs ist „Speichern“ schon PDF – die PDF-Export-Einträge wären doppelt.
+        menu.findItem(R.id.action_export_pdf)?.isVisible = !isPdf
+        menu.findItem(R.id.action_share_pdf)?.isVisible = !isPdf
         val enabled = opened && !busy
         for (itemId in intArrayOf(
             R.id.action_save, R.id.action_save_as, R.id.action_export_pdf, R.id.action_share_pdf,
@@ -829,6 +848,7 @@ class EditorActivity : AppCompatActivity() {
         )) {
             menu.findItem(itemId)?.isEnabled = enabled
         }
+        menu.findItem(R.id.action_signature)?.isEnabled = enabled && !readOnly
     }
 
     private fun setBusy(value: Boolean) {
@@ -868,6 +888,38 @@ class EditorActivity : AppCompatActivity() {
         }
     }
 
+    // ------------------------------------------------------------------ Unterschriften (PDF)
+
+    private fun showSignatures() {
+        if (!opened || readOnly) return
+        SignatureSheet(
+            this,
+            signatures,
+            onPick = { insertSignature(it) },
+            onImport = { signatureImageLauncher.launch(arrayOf("image/*")) },
+        ).show()
+    }
+
+    private fun insertSignature(file: File) {
+        if (!opened || rendererDead) return
+        lifecycleScope.launch {
+            val dataUrl = withContext(Dispatchers.IO) { runCatching { signatures.dataUrl(file) }.getOrNull() }
+                ?: return@launch
+            webView.evaluateJavascript("window.OfficeDrax&&OfficeDrax.insertImage(${JSONObject.quote(dataUrl)})", null)
+        }
+    }
+
+    private fun importSignature(uri: Uri) {
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.Default) {
+                SignatureStore.decode(this@EditorActivity, uri)
+                    ?.let { SignatureStore.prepare(it) }
+                    ?.let { signatures.save(it) }
+            }
+            if (file == null) snack(getString(R.string.signature_import_failed)) else insertSignature(file)
+        }
+    }
+
     // ------------------------------------------------------------------ Selbsttest (CI)
 
     /**
@@ -886,8 +938,35 @@ class EditorActivity : AppCompatActivity() {
             logEditorState("state-before")
             delay(9000)
             logEditorState("state-after")
+            if (kind == DocKind.PDF) {
+                insertTestSignature()
+                delay(1500)
+            }
             delay(500)
             requestExport("pdf", "autotest", "autotest-pdf")
+        }
+    }
+
+    /** CI: gezeichnete Test-Unterschrift speichern, einfügen und wieder aus der Liste löschen. */
+    private fun insertTestSignature() {
+        val bmp = android.graphics.Bitmap.createBitmap(600, 200, android.graphics.Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = SignaturePadView.BLUE
+            strokeWidth = 8f
+            style = android.graphics.Paint.Style.STROKE
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(20f, 150f); lineTo(80f, 40f); lineTo(120f, 160f); lineTo(170f, 60f); lineTo(220f, 150f)
+            lineTo(300f, 80f); lineTo(380f, 140f); lineTo(470f, 50f); lineTo(580f, 120f)
+        }
+        android.graphics.Canvas(bmp).drawPath(path, paint)
+        val prepared = SignatureStore.prepare(bmp) ?: return
+        val file = signatures.save(prepared)
+        Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST signature-saved ${prepared.width}x${prepared.height} list=${signatures.list().size}")
+        insertSignature(file)
+        lifecycleScope.launch {
+            delay(1000)
+            signatures.delete(file)
         }
     }
 
@@ -902,7 +981,13 @@ class EditorActivity : AppCompatActivity() {
         setBusy(false)
         val head = t.file.inputStream().use { input -> ByteArray(4).also { input.read(it) } }
         val magic = String(head, Charsets.ISO_8859_1).replace(Regex("[^\\x20-\\x7e]"), "?")
-        Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST ${t.id} name=${t.name} bytes=${t.file.length()} magic=$magic")
+        // PDF: Anzahl transparenter Bilder (eingefügte Unterschrift) zählen.
+        val smask = if (magic.startsWith("%PDF")) {
+            String(t.file.readBytes(), Charsets.ISO_8859_1).split("/SMask").size - 1
+        } else {
+            -1
+        }
+        Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST ${t.id} name=${t.name} bytes=${t.file.length()} magic=$magic smask=$smask")
         t.file.delete()
         when (autotestStage) {
             1 -> {

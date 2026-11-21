@@ -4,7 +4,7 @@ import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 
-/** Die drei Dokumentarten – wie Word, Excel und PowerPoint. */
+/** Die Dokumentarten – wie Word, Excel, PowerPoint und PDF. */
 enum class DocKind(
     @ColorRes val color: Int,
     @DrawableRes val icon: Int,
@@ -27,6 +27,10 @@ enum class DocKind(
         R.color.kind_slide, R.drawable.ic_kind_slide, R.string.kind_slide, R.string.kind_slide_hint,
         "Präsentation", "pptx", listOf("pptx", "odp", "pdf"),
     ),
+    PDF(
+        R.color.kind_pdf, R.drawable.ic_kind_pdf, R.string.kind_pdf, R.string.kind_pdf_hint,
+        "Dokument", "pdf", listOf("pdf"),
+    ),
 }
 
 object Formats {
@@ -39,6 +43,7 @@ object Formats {
         "pptx" to DocKind.SLIDE, "ppt" to DocKind.SLIDE, "odp" to DocKind.SLIDE,
         "pptm" to DocKind.SLIDE, "ppsx" to DocKind.SLIDE, "ppsm" to DocKind.SLIDE,
         "potx" to DocKind.SLIDE, "potm" to DocKind.SLIDE,
+        "pdf" to DocKind.PDF,
     )
 
     /**
@@ -93,11 +98,14 @@ object Formats {
         "application/x-excel" to "xls",
         "application/mspowerpoint" to "ppt",
         "application/x-mspowerpoint" to "ppt",
+        "application/x-pdf" to "pdf",
+        "application/acrobat" to "pdf",
+        "text/pdf" to "pdf",
     )
 
     /** MIME-Typen für den System-Dateiauswahldialog. */
     val pickerMimeTypes: Array<String> =
-        (mimes.filterKeys { it != "pdf" }.values + extraMimes.keys + "application/octet-stream")
+        (mimes.values + extraMimes.keys + "application/octet-stream")
             .distinct().toTypedArray()
 
     fun ext(name: String): String =

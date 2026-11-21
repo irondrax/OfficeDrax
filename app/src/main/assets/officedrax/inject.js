@@ -13,12 +13,14 @@
 
   var isVendorFrame = window.name === 'frameEditor';
   var isEditorPage = !isVendorFrame && window.top !== window && /^\/editor/.test(location.pathname);
-  // Art des Editors im OnlyOffice-Frame: word | cell | slide
+  // Art des Editors im OnlyOffice-Frame: word | cell | slide | pdf
   var kind = /spreadsheeteditor/.test(location.pathname)
     ? 'cell'
     : /presentationeditor/.test(location.pathname)
       ? 'slide'
-      : 'word';
+      : /pdfeditor/.test(location.pathname)
+        ? 'pdf'
+        : 'word';
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
@@ -159,7 +161,7 @@
         collaboration: false,
         protect: false,
         plugins: false,
-        draw: false,
+        draw: type === 'pdf', // PDF: Stift & Textmarker
         references: true,
         save: false,
         view: type === 'word' ? { navigation: false } : true,
@@ -173,19 +175,20 @@
   // ---------------------------------------------------------------- OnlyOffice-Oberfläche
 
   // Knöpfe, die es in der App-Leiste bzw. im Kontextmenü (lange drücken) gibt.
-  var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle'];
+  var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle',
+    'slot-btn-hand-tool', 'slot-btn-select-tool'];
   // Schalter im Reiter „Ansicht“, die auf dem Handy nichts bringen oder die Oberfläche zerlegen würden.
   var HIDE_VIEW_IDS = [
     'slot-btn-interface-theme', 'slot-btn-dark-document', 'slot-chk-toolbar', 'slot-chk-rulers', 'slot-chk-statusbar',
     'slot-chk-leftmenu', 'slot-chk-rightmenu', 'slot-btn-macros', 'slot-btn-macro-start', 'slot-btn-macro-pause',
   ];
   // Reiter, die auf dem Handy nicht gebraucht werden.
-  var HIDE_TABS = ['file', 'review', 'draw', 'protect', 'plugins', 'forms', 'pivot'];
+  var HIDE_TABS = ['file', 'review', 'protect', 'plugins', 'forms', 'pivot'].concat(kind === 'pdf' ? [] : ['draw']);
 
   var CSS = [
     '#left-menu { display: none !important; }',
     '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
-    '#slot-btn-select-all, #slot-btn-selectall { display: none !important; }',
+    '#slot-btn-select-all, #slot-btn-selectall, #slot-btn-hand-tool, #slot-btn-select-tool { display: none !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
     HIDE_VIEW_IDS.map(function (id) { return '#' + id; }).join(', ') + ' { display: none !important; }',
     // Werkzeugleiste mit dem Finger seitlich verschieben statt „Mehr“-Menü.
@@ -290,6 +293,64 @@
     patchToolbarOverflow();
     installTouch();
     window.__officedraxState = vendorState;
+    if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
+  }
+
+  /**
+   * PDF: Bild (Unterschrift) als Objekt auf der aktuellen Seite einfügen – mittig im sichtbaren
+   * Ausschnitt, gut 1/3 der Seitenbreite. Es ist danach ausgewählt und lässt sich mit dem Finger
+   * verschieben und an den Ecken skalieren. Beim Speichern wird es Teil der PDF-Seite.
+   */
+  function insertPdfImage(src, done) {
+    done = done || function () {};
+    try {
+      var a = window.Asc && Asc.editor;
+      var doc = a && a.getPDFDoc && a.getPDFDoc();
+      if (!doc || !a.ImageLoader) return done(false, 'Dokument ist noch nicht bereit.');
+      if (a.asc_StopInkDrawer) a.asc_StopInkDrawer();
+      a.ImageLoader.LoadImagesWithCallback(
+        [src],
+        function () {
+          try {
+            var img = a.ImageLoader.LoadImage(src, 1);
+            if (!img || !img.Image || !img.Image.width) return done(false, 'Bild konnte nicht gelesen werden.');
+            var viewer = doc.Viewer;
+            var page = viewer.currentPage || 0;
+            var pageW = doc.GetPageWidthMM(page);
+            var pageH = doc.GetPageHeightMM(page);
+            var ratio = img.Image.height / img.Image.width;
+            var w = pageW * 0.35;
+            var h = w * ratio;
+            if (h > pageH * 0.2) {
+              h = pageH * 0.2;
+              w = h / ratio;
+            }
+            var vr = viewer.getViewingRect(page) || { x: 0, y: 0, r: 1, b: 1 };
+            var cx = ((vr.x + vr.r) / 2) * pageW;
+            var cy = ((vr.y + vr.b) / 2) * pageH;
+            var rot = viewer.getPageRotate ? viewer.getPageRotate(page) : 0;
+            doc.DoAction(function () {
+              doc.BlurActiveObject();
+              var obj = new AscPDF.CPdfImage();
+              AscFormat.fillImage(obj, img.src, 0, 0, w, h);
+              var x = obj.getXfrm();
+              x.setOffX(Math.max(0, Math.min(pageW - w, cx - w / 2)));
+              x.setOffY(Math.max(0, Math.min(pageH - h, cy - h / 2)));
+              if (rot) x.setRot((-rot * Math.PI) / 180);
+              doc.AddDrawing(obj, page);
+              doc.SetMouseDownObject(obj);
+              obj.select(doc.GetController(), page);
+            }, AscDFH.historydescription_Presentation_AddFlowImage);
+            done(true);
+          } catch (e) {
+            done(false, String(e && e.message ? e.message : e));
+          }
+        },
+        [],
+      );
+    } catch (e) {
+      done(false, String(e && e.message ? e.message : e));
+    }
   }
 
   /** Schaltet die „Mehr“-Logik von OnlyOffice ab, sobald die Oberfläche geladen ist. */
@@ -361,7 +422,7 @@
   function installTouch() {
     var MOVE_SLOP = 10;
     var LONG_PRESS_MS = 450;
-    var ZOOM_RANGE = { word: [25, 400], slide: [15, 400], cell: [50, 300] }[kind];
+    var ZOOM_RANGE = { word: [25, 400], slide: [15, 400], cell: [50, 300], pdf: [10, 500] }[kind];
     var MAX_FIT_FACTOR = 8; // höchstens 8-fach über „volle Breite“
     var fitMode = kind !== 'cell'; // Word/PowerPoint starten mit voller Breite
     var state = null;
@@ -375,12 +436,127 @@
       return window.Asc && window.Asc.editor;
     }
 
+    /** PDF: der Seitenbetrachter (eigene Bildlauf- und Zoomlogik). */
+    function viewer() {
+      var a = editor();
+      try {
+        return kind === 'pdf' && a && a.getDocumentRenderer ? a.getDocumentRenderer() : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /** PDF: Bildlaufleisten des Betrachters entfernen (er reserviert sonst 14 px am Rand). */
+    function pdfNoScrollbars() {
+      var dr = viewer();
+      if (!dr || dr.scrollWidth === 0 || typeof dr.resize !== 'function') return;
+      dr.scrollWidth = 0;
+      try {
+        dr.resize();
+      } catch (e) {}
+    }
+
+    /** PDF: Ist gerade ein Werkzeug aktiv (Stift, Radierer, Textmarker, Form/Textfeld setzen)? */
+    function toolActive() {
+      if (kind !== 'pdf') return false;
+      var a = editor();
+      try {
+        return !!(
+          (a.isInkDrawerOn && a.isInkDrawerOn()) ||
+          a.isMarkerFormat ||
+          a.isStartAddShape ||
+          (a.IsRedactTool && a.IsRedactTool())
+        );
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /**
+     * PDF: Liegt der Finger auf einem ausgewählten Objekt (z. B. eingefügte Unterschrift) oder
+     * seinen Anfassern? Dann verschiebt/skaliert die Geste das Objekt statt zu scrollen.
+     * Der Editor verrät das über den Mauszeiger, den er beim Darüberfahren setzt.
+     */
+    /**
+     * PDF: Anfasser (Ecken, Kanten, Drehpunkt) des ausgewählten Objekts sind für den Finger winzig.
+     * Liegt die Berührung in ihrer Nähe, wird sie genau auf den Anfasser gelegt.
+     * Rückgabe: Versatz {dx, dy} oder null.
+     */
+    function handleSnap(p) {
+      try {
+        var doc = editor().getPDFDoc();
+        var obj = doc.GetController().selectedObjects[0];
+        if (!obj || !obj.getXfrm) return null;
+        var dr = doc.Viewer;
+        var page = obj.GetPage ? obj.GetPage() : dr.currentPage;
+        var pg = dr.drawingPages[page];
+        var main = document.getElementById('id_main');
+        if (!pg || !main) return null;
+        var m = main.getBoundingClientRect();
+        var k = pg.W / doc.GetPageWidthMM(page);
+        var x = obj.getXfrm();
+        var l = m.left + pg.X - dr.scrollX + x.offX * k;
+        var t = m.top + pg.Y - dr.scrollY + x.offY * k;
+        var w = x.extX * k;
+        var h = x.extY * k;
+        var points = [
+          [l, t], [l + w, t], [l, t + h], [l + w, t + h],
+          [l + w / 2, t], [l + w / 2, t + h], [l, t + h / 2], [l + w, t + h / 2],
+        ];
+        var best = null;
+        // Fingerradius in CSS-Pixeln; innerhalb des Objekts kleiner, damit Verschieben möglich bleibt.
+        var inside = p.clientX > l && p.clientX < l + w && p.clientY > t && p.clientY < t + h;
+        var bestD = inside ? Math.min(26, Math.min(w, h) * 0.3) : 26;
+        for (var i = 0; i < points.length; i++) {
+          var d = Math.hypot(points[i][0] - p.clientX, points[i][1] - p.clientY);
+          if (d < bestD) {
+            bestD = d;
+            best = { dx: points[i][0] - p.clientX, dy: points[i][1] - p.clientY };
+          }
+        }
+        return best;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function shifted(p, off) {
+      if (!off) return p;
+      return {
+        clientX: p.clientX + off.dx,
+        clientY: p.clientY + off.dy,
+        screenX: p.screenX + off.dx,
+        screenY: p.screenY + off.dy,
+      };
+    }
+
+    function onSelectedObject(p, target) {
+      if (kind !== 'pdf') return false;
+      var a = editor();
+      try {
+        var doc = a.getPDFDoc();
+        var ctrl = doc && doc.GetController && doc.GetController();
+        var selected = (doc.GetActiveObject && doc.GetActiveObject()) ||
+          (ctrl && ctrl.selectedObjects && ctrl.selectedObjects.length);
+        if (!selected) return false;
+        fire('pointermove', p, target, -1, true);
+        var el = document.elementFromPoint(p.clientX, p.clientY) || target;
+        var cursor = '';
+        for (var n = el; n && n !== document.body && !cursor; n = n.parentElement) {
+          if (n.style && n.style.cursor && n.style.cursor !== 'default' && n.style.cursor !== 'auto') cursor = n.style.cursor;
+        }
+        return /move|resize|grab|pointer/.test(cursor);
+      } catch (e) {
+        return false;
+      }
+    }
+
     function inDocument(target) {
       if (!target || !target.closest) return false;
       if (target.closest('[id*="scroll"], #id_panel_thumbnails, #id_vert_ruler, #id_hor_ruler, .asc-window, .dropdown-menu')) {
         return false;
       }
-      return !!target.closest('#id_main_view, #id_viewer, #ws-canvas-outer, #editor_sdk');
+      return !!target.closest('#id_main_view, #id_main, #id_viewer, #ws-canvas-outer, #editor_sdk');
     }
 
     function scrollApis() {
@@ -388,6 +564,8 @@
       if (!a) return {};
       var ctrl = a.wb && (a.controller || a.wb.controller);
       if (ctrl && ctrl.vsbApi) return { v: ctrl.vsbApi, h: ctrl.hsbApi };
+      var dr = viewer();
+      if (dr) return { v: dr.m_oScrollVerApi, h: dr.m_oScrollHorApi };
       var w = a.WordControl;
       return w ? { v: w.m_oScrollVerApi, h: w.m_oScrollHorApi } : {};
     }
@@ -430,6 +608,16 @@
     function fitZoom() {
       var a = editor();
       if (!a || !a.WordControl || kind === 'cell') return null;
+      if (kind === 'pdf') {
+        var dr = viewer();
+        if (!dr || !dr.file || !dr.file.pages || !dr.file.pages.length || !(dr.width > 0)) return null;
+        var widest = 0;
+        for (var i = 0; i < dr.file.pages.length; i++) {
+          var pg = dr.file.pages[i];
+          widest = Math.max(widest, (pg.W * 96) / (pg.Dpi || 72));
+        }
+        return widest > 0 ? (100 * dr.width) / widest : null;
+      }
       try {
         var w = a.WordControl;
         var viewMm = w.m_oEditor.AbsolutePosition.R - w.m_oEditor.AbsolutePosition.L;
@@ -471,6 +659,11 @@
     function pageLeft() {
       var a = editor();
       try {
+        if (kind === 'pdf') {
+          var dr = viewer();
+          var pg = dr && dr.drawingPages && dr.drawingPages[dr.startVisiblePage || 0];
+          return pg ? pg.X - (dr.scrollX || 0) : null;
+        }
         var d = a.WordControl.m_oDrawingDocument;
         if (kind === 'slide') return d.SlideCurrectRect ? d.SlideCurrectRect.left : null;
         var page = d.m_arrPages[d.m_lDrawingFirst];
@@ -497,6 +690,7 @@
 
     /** Auf volle Breite stellen (Standard beim Öffnen, nach dem Drehen, beim Rauszoomen). */
     function fitWidth() {
+      pdfNoScrollbars();
       patchFitToWidth();
       var fit = fitZoom();
       if (!fit) return false;
@@ -511,6 +705,8 @@
       var a = editor();
       try {
         if (a.wb && a.asc_getZoom) return a.asc_getZoom() * 100;
+        var dr = viewer();
+        if (dr) return dr.zoom * 100;
         return a.WordControl.m_nZoomValue;
       } catch (e) {
         return 100;
@@ -540,11 +736,12 @@
       word: ['id_viewer', 'id_viewer_overlay'],
       slide: ['id_viewer', 'id_viewer_overlay'],
       cell: ['ws-canvas', 'ws-canvas-graphic', 'ws-canvas-overlay', 'ws-canvas-graphic-overlay'],
+      pdf: ['id_viewer', 'id_forms', 'id_overlay'],
     }[kind];
     var snapshot = null; // { box, canvas, timer }
 
     function zoomSurface() {
-      return document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : 'id_main_view') ||
+      return document.getElementById(kind === 'cell' ? 'ws-canvas-outer' : kind === 'pdf' ? 'id_main' : 'id_main_view') ||
         document.getElementById('editor_sdk');
     }
 
@@ -639,6 +836,8 @@
       try {
         if (a.wb) {
           window.dispatchEvent(new Event('resize'));
+        } else if (viewer()) {
+          viewer().resize();
         } else if (a.WordControl) {
           var d = a.WordControl.m_oDrawingDocument;
           if (d && d.ClearCachePages) d.ClearCachePages();
@@ -671,6 +870,16 @@
         } else if (kind === 'cell') {
           var vr = a.wb.getWorksheet().visibleRange;
           return { r1: vr.r1, c1: vr.c1 };
+        } else if (kind === 'pdf') {
+          var dr = viewer();
+          var pages = dr.drawingPages;
+          for (var k = 0; k < pages.length; k++) {
+            var pg = pages[k];
+            var top = pg.Y - dr.scrollY;
+            if (p.fy <= top + pg.H + dr.betweenPages / 2 || k === pages.length - 1) {
+              return { page: k, rx: (p.fx - (pg.X - dr.scrollX)) / pg.W, ry: (p.fy - top) / pg.H, w: pg.W };
+            }
+          }
         }
       } catch (e) {}
       return null;
@@ -696,6 +905,25 @@
             var x = apis.h.scrollHCurrentX || 0;
             var wantLeft = p.fx - anchor.rx * (r.right - r.left);
             apis.h.scrollByX(r.left - wantLeft);
+          }
+        } else if (kind === 'pdf') {
+          var dr = viewer();
+          var place = function () {
+            var pg = dr.drawingPages[anchor.page];
+            if (!pg) return;
+            var apis = scrollApis();
+            var wantY = pg.Y + anchor.ry * pg.H - p.fy;
+            if (apis.v) apis.v.scrollByY(wantY - dr.scrollY);
+            if (apis.h && !fitMode) apis.h.scrollByX(pg.X + anchor.rx * pg.W - p.fx - dr.scrollX);
+          };
+          // Der Betrachter rechnet die Seitenmaße evtl. erst im nächsten Bild neu.
+          if (dr.drawingPages[anchor.page] && Math.abs(dr.drawingPages[anchor.page].W - anchor.w * ratio) > 2) {
+            requestAnimationFrame(function () {
+              place();
+              if (fitMode) alignLeft();
+            });
+          } else {
+            place();
           }
         } else if (kind === 'cell') {
           var ctrl = a.controller || a.wb.controller;
@@ -744,8 +972,8 @@
 
     // ---- Zeiger-Ereignisse ---------------------------------------------------
 
-    function fire(type, src, target, button) {
-      var down = type === 'pointerdown' || type === 'pointermove';
+    function fire(type, src, target, button, hover) {
+      var down = !hover && (type === 'pointerdown' || type === 'pointermove');
       var init = {
         bubbles: true,
         cancelable: true,
@@ -823,7 +1051,7 @@
         if (count === 2) {
           // Zweiter Finger: zoomen.
           if (state && state.timer) clearTimeout(state.timer);
-          if (state && state.mode === 'select') fire('pointerup', state.last, state.target, 0);
+          if (state && (state.mode === 'select' || state.mode === 'direct')) fire('pointerup', state.last, state.target, 0);
           state = null;
           var pair = twoTouches();
           beginPinch(pair[0], pair[1]);
@@ -841,6 +1069,16 @@
           vx: 0,
           vy: 0,
         };
+        // PDF: Stift/Textmarker aktiv oder Finger auf ausgewähltem Objekt → direkt an den Editor.
+        var tool = toolActive();
+        var snap = tool ? null : kind === 'pdf' ? handleSnap(p) : null;
+        if (tool || onSelectedObject(shifted(p, snap), e.target)) {
+          state.mode = 'direct';
+          state.offset = snap;
+          setKeyboard(false);
+          fire('pointerdown', shifted(p, snap), e.target, 0);
+          return;
+        }
         state.timer = setTimeout(function () {
           if (state && state.mode === 'pending') state.mode = 'hold';
         }, LONG_PRESS_MS);
@@ -886,8 +1124,8 @@
           state.vy = 0.7 * (my / dt) + 0.3 * state.vy;
           state.t = now2;
           scrollBy(mx, my);
-        } else if (state.mode === 'select') {
-          fire('pointermove', p, state.target, 0);
+        } else if (state.mode === 'select' || state.mode === 'direct') {
+          fire('pointermove', shifted(p, state.offset), state.target, 0);
         }
         state.last = p;
       },
@@ -913,7 +1151,11 @@
       var s = state;
       state = null;
       if (e.type === 'pointercancel') {
-        if (s.mode === 'select') fire('pointerup', s.last, s.target, 0);
+        if (s.mode === 'select' || s.mode === 'direct') fire('pointerup', s.last, s.target, 0);
+        return;
+      }
+      if (s.mode === 'direct') {
+        fire('pointerup', shifted(s.last, s.offset), s.target, 0);
         return;
       }
       if (s.mode === 'scroll') {
@@ -943,7 +1185,8 @@
         var isDouble =
           now - lastTap.t < 400 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 30;
         lastTap = { t: isDouble ? 0 : now, x: s.start.clientX, y: s.start.clientY };
-        setKeyboard(kind !== 'cell' || isDouble);
+        // PDF: Text gibt es nur in Kommentaren/Textfeldern – Tastatur erst beim Doppeltippen.
+        setKeyboard((kind !== 'cell' && kind !== 'pdf') || isDouble);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
         // Der Editor scrollt beim Tippen evtl. seitlich zum Cursor – bei voller Breite zurück.
@@ -990,6 +1233,7 @@
       // ändert sich die verfügbare Breite (Drehen), bleibt „volle Breite“ erhalten.
       var lastFit = 0;
       setInterval(function () {
+        pdfNoScrollbars();
         patchFitToWidth();
         var fit = fitZoom();
         if (!fit || pinch || !(window.Asc && Asc.editor && Asc.editor.isDocumentLoadComplete)) return;
@@ -1029,6 +1273,7 @@
       fitWidth: fitWidth,
       fitZoom: fitZoom,
       pageLeft: pageLeft,
+      toolActive: toolActive,
     };
   }
 
@@ -1054,6 +1299,13 @@
     s.fitZoom = window.__officedraxTouch && window.__officedraxTouch.fitZoom ? window.__officedraxTouch.fitZoom() : null;
     s.pageLeft = window.__officedraxTouch && window.__officedraxTouch.pageLeft ? window.__officedraxTouch.pageLeft() : null;
     s.scrollbar = (function () {
+      if (kind === 'pdf') {
+        try {
+          return Asc.editor.getDocumentRenderer().scrollWidth;
+        } catch (e) {
+          return null;
+        }
+      }
       var el = document.getElementById('id_panel_right');
       return el ? el.offsetWidth : null;
     })();

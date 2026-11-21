@@ -7,6 +7,12 @@
         android:title="@string/action_save"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_signature"
+        android:icon="@drawable/ic_signature"
+        android:title="@string/action_signature"
+        android:visible="false"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_export_pdf"
         android:icon="@drawable/ic_pdf"
         android:title="@string/action_export_pdf"

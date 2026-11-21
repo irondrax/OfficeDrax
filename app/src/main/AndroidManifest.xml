@@ -16,6 +16,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:mimeType="application/pdf" />
+        </intent>
     </queries>
 
     <application
@@ -87,6 +91,10 @@
             <data android:mimeType="application/mspowerpoint" />
             <data android:mimeType="application/x-mspowerpoint" />
             <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
+            <data android:mimeType="application/pdf" />
+            <data android:mimeType="application/x-pdf" />
+            <data android:mimeType="application/acrobat" />
+            <data android:mimeType="text/pdf" />
         </intent-filter>
 
         <!-- Allgemeiner Typ (z. B. application/octet-stream): Endung im Pfad entscheidet. -->
@@ -317,6 +325,16 @@
             <data android:pathPattern=".*\\..*\\.ODP" />
             <data android:pathPattern=".*\\..*\\..*\\.ODP" />
             <data android:pathPattern=".*\\..*\\..*\\..*\\.ODP" />
+            <data android:pathSuffix=".pdf" />
+            <data android:pathPattern=".*\\.pdf" />
+            <data android:pathPattern=".*\\..*\\.pdf" />
+            <data android:pathPattern=".*\\..*\\..*\\.pdf" />
+            <data android:pathPattern=".*\\..*\\..*\\..*\\.pdf" />
+            <data android:pathSuffix=".PDF" />
+            <data android:pathPattern=".*\\.PDF" />
+            <data android:pathPattern=".*\\..*\\.PDF" />
+            <data android:pathPattern=".*\\..*\\..*\\.PDF" />
+            <data android:pathPattern=".*\\..*\\..*\\..*\\.PDF" />
         </intent-filter>
 
         <intent-filter android:label="@string/open_with_label">
@@ -358,6 +376,10 @@
             <data android:mimeType="application/mspowerpoint" />
             <data android:mimeType="application/x-mspowerpoint" />
             <data android:mimeType="application/vnd.oasis.opendocument.presentation" />
+            <data android:mimeType="application/pdf" />
+            <data android:mimeType="application/x-pdf" />
+            <data android:mimeType="application/acrobat" />
+            <data android:mimeType="text/pdf" />
         </intent-filter>
 
         </activity>

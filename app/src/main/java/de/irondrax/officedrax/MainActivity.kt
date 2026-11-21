@@ -113,6 +113,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.chipWord -> DocKind.WORD
                 R.id.chipCell -> DocKind.CELL
                 R.id.chipSlide -> DocKind.SLIDE
+                R.id.chipPdf -> DocKind.PDF
                 else -> null
             }
             refresh()

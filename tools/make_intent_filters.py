@@ -49,12 +49,18 @@ MIMES = [
     "application/mspowerpoint",
     "application/x-mspowerpoint",
     "application/vnd.oasis.opendocument.presentation",
+    # PDF
+    "application/pdf",
+    "application/x-pdf",
+    "application/acrobat",
+    "text/pdf",
 ]
 
 EXTENSIONS = [
     "docx", "docm", "dotx", "dotm", "doc", "odt", "rtf",
     "xlsx", "xlsm", "xltx", "xltm", "xls", "ods", "csv",
     "pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "ppt", "odp",
+    "pdf",
 ]
 
 # Für den Standard-App-Dialog: Damit OfficeDrax sehen darf, welche App diese Typen gerade öffnet.
@@ -62,6 +68,7 @@ QUERY_MIMES = [
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/pdf",
 ]
 
 I = "            "

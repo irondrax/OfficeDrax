@@ -34,11 +34,13 @@ check_offer "Makro-Dokument (DOCM)" yes /x/Makro.docm application/vnd.ms-word.do
 check_offer "DOCX als octet-stream" yes /Download/Bericht.final.v2.docx application/octet-stream
 check_offer "XLSX als octet-stream, Grossbuchstaben" yes /0/WhatsApp/LISTE.XLSX application/octet-stream
 check_offer "PPTX als zip" yes /mail/att/Folien.pptx application/zip
+check_offer "PDF" yes /Download/Vertrag.pdf application/pdf
+check_offer "PDF als octet-stream" yes /Download/Scan.2024.PDF application/octet-stream
 check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
 # Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant WORD:fixture:VIOLET:DARK; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:fixture:VIOLET:DARK; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -79,6 +81,14 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
   log=$(adb logcat -d -s OfficeDraxTest:*)
   pdf_ok=$(echo "$log" | grep "autotest-pdf" | grep -c "magic=%PDF")
   native_ok=$(echo "$log" | grep "autotest-native" | grep -c "magic=PK")
+  # PDFs werden wieder als PDF gespeichert – mit eingefügter Unterschrift (Bild mit Transparenz).
+  if [ "$KIND" = PDF ]; then
+    native_ok=$(echo "$log" | grep "autotest-native" | grep -c "magic=%PDF")
+    smask=$(echo "$log" | grep "autotest-native" | sed -n 's/.*smask=\([0-9]*\).*/\1/p' | head -1)
+    echo "CHECK $TAG signatur: $(echo "$log" | grep -c "signature-inserted") eingefuegt, smask=${smask:-?}"
+    if ! echo "$log" | grep -q "signature-inserted"; then echo "Unterschrift nicht eingefuegt ($TAG)"; status=1; fi
+    if [ "${smask:-0}" -lt 1 ]; then echo "Unterschrift nicht im gespeicherten PDF ($TAG)"; status=1; fi
+  fi
   # Varianten (DOCM/XLTX/PPSX) werden als DOCX/XLSX/PPTX gespeichert.
   if [ "$MODE" = variant ] && ! echo "$log" | grep "autotest-native" | grep -q "name=Beispiel\.\(docx\|xlsx\|pptx\) "; then
     echo "Variante nicht als OOXML gespeichert ($TAG)"; status=1
@@ -119,6 +129,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
   if [ -n "$DESIGN" ]; then
     # Editor-Oberfläche dunkel, Kopfzeile in der Design-Farbe (Violett, abgedunkelt) statt Word-Blau.

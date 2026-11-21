@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="@color/kind_pdf"
+        android:pathData="M9,3h22l11,11v29a2,2 0 0 1 -2,2H9a2,2 0 0 1 -2,-2V5a2,2 0 0 1 2,-2z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.4"
+        android:pathData="M31,3l11,11h-9a2,2 0 0 1 -2,-2z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M11,22h26v12H11z" />
+    <!-- „PDF“ als einfache Blockbuchstaben -->
+    <path android:fillColor="@color/kind_pdf" android:pathData="M13,24h4.5a2.5,2.5 0 0 1 0,5H15v3h-2zM15,26v1h2.5a0.5,0.5 0 0 0 0,-1z" />
+    <path android:fillColor="@color/kind_pdf" android:pathData="M21,24h3a4,4 0 0 1 0,8h-3zM23,26v4h1a2,2 0 0 0 0,-4z" />
+    <path android:fillColor="@color/kind_pdf" android:pathData="M29,24h6v2h-4v1h3v2h-3v3h-2z" />
+</vector>

@@ -208,6 +208,25 @@
       }
     },
 
+    /** Bild (z. B. Unterschrift, data:-URL) ins PDF einfügen. */
+    insertImage: function (dataUrl) {
+      try {
+        var w = vendorWindow();
+        var fn = w && w.__officedraxInsertImage;
+        if (!fn) {
+          emit('error', { message: 'Einfügen ist nur in PDF-Dateien möglich.' });
+          return false;
+        }
+        fn(dataUrl, function (ok, message) {
+          emit(ok ? 'imageInserted' : 'error', ok ? {} : { message: message || 'Bild konnte nicht eingefügt werden.' });
+        });
+        return true;
+      } catch (e) {
+        emit('error', { message: errText(e) });
+        return false;
+      }
+    },
+
     /** Zustand der Editor-Oberfläche (für den automatischen Test). */
     state: function () {
       try {
