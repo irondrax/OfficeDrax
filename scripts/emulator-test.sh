@@ -36,11 +36,13 @@ check_offer "XLSX als octet-stream, Grossbuchstaben" yes /0/WhatsApp/LISTE.XLSX 
 check_offer "PPTX als zip" yes /mail/att/Folien.pptx application/zip
 check_offer "PDF" yes /Download/Vertrag.pdf application/pdf
 check_offer "PDF als octet-stream" yes /Download/Scan.2024.PDF application/octet-stream
+check_offer "Apple Pages" yes /Download/Brief.pages application/vnd.apple.pages
+check_offer "Apple Pages als octet-stream" yes /Download/Brief.pages application/octet-stream
 check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
 # Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:fixture:VIOLET:DARK; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -130,6 +132,11 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
+  fi
+  if [ "$MODE" = pages ]; then
+    # Pages wird in Word übersetzt und schreibgeschützt angezeigt.
+    echo "CHECK $TAG $(echo "$log" | grep -o "converted [a-z]*" | head -1)"
+    if ! echo "$log" | grep -q "converted docx"; then echo "Pages nicht umgewandelt ($TAG)"; status=1; fi
   fi
   if [ -n "$DESIGN" ]; then
     # Editor-Oberfläche dunkel, Kopfzeile in der Design-Farbe (Violett, abgedunkelt) statt Word-Blau.

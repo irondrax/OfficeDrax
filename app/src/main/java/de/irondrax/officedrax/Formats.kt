@@ -44,6 +44,8 @@ object Formats {
         "pptm" to DocKind.SLIDE, "ppsx" to DocKind.SLIDE, "ppsm" to DocKind.SLIDE,
         "potx" to DocKind.SLIDE, "potm" to DocKind.SLIDE,
         "pdf" to DocKind.PDF,
+        // Apple Pages: nur Ansicht (wird beim Öffnen in Word/PDF übersetzt)
+        "pages" to DocKind.WORD,
     )
 
     /**
@@ -81,6 +83,7 @@ object Formats {
         "potx" to "application/vnd.openxmlformats-officedocument.presentationml.template",
         "potm" to "application/vnd.ms-powerpoint.template.macroEnabled.12",
         "pdf" to "application/pdf",
+        "pages" to "application/vnd.apple.pages",
     )
 
     private val extraMimes = mapOf(
@@ -101,6 +104,7 @@ object Formats {
         "application/x-pdf" to "pdf",
         "application/acrobat" to "pdf",
         "text/pdf" to "pdf",
+        "application/x-iwork-pages-sffpages" to "pages",
     )
 
     /** MIME-Typen für den System-Dateiauswahldialog. */
@@ -120,6 +124,9 @@ object Formats {
 
     fun isSupported(name: String): Boolean = kindOf(name) != null
 
+    /** Nur anzeigen, nicht zurückschreiben (Apple Pages). */
+    fun isViewOnly(ext: String): Boolean = ext.lowercase() == "pages"
+
     fun mimeOfExt(ext: String): String = mimes[ext.lowercase()] ?: "application/octet-stream"
 
     fun extOfMime(mime: String?): String? {
@@ -136,6 +143,7 @@ object Formats {
         "doc" -> "docx"
         "xls" -> "xlsx"
         "ppt" -> "pptx"
+        "pages" -> "docx"
         else -> variants[e] ?: e
     }
 

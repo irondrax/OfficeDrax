@@ -92,6 +92,7 @@
   }
 
   function openDocument(url, name, readonly) {
+    if (/\.pages$/i.test(name)) return openPages(url, name);
     emit('opening', { name: name });
     var absolute = new URL(url, location.href).href;
     send('document:open-url', { url: absolute, fileName: name, readonly: !!readonly }, 600000)
@@ -101,6 +102,31 @@
         return waitForContent(180000).then(function (ready) {
           emit('opened', { readonly: !!p.readonly, ready: ready });
         });
+      })
+      .catch(function (e) { emit('openFailed', { message: errText(e) }); });
+  }
+
+  /**
+   * Apple Pages: wird hier in PDF (Pages '09) oder DOCX übersetzt und schreibgeschützt angezeigt.
+   * „Speichern unter“ der App kann das Ergebnis dann als Word/PDF ablegen.
+   */
+  function openPages(url, name) {
+    emit('opening', { name: name });
+    fetch(url)
+      .then(function (r) {
+        if (!r.ok) throw new Error('Datei konnte nicht gelesen werden (' + r.status + ').');
+        return r.arrayBuffer();
+      })
+      .then(function (buf) {
+        if (!window.OfficeDraxPages) throw new Error('Pages-Betrachter fehlt.');
+        return window.OfficeDraxPages.convert(buf);
+      })
+      .then(function (res) {
+        var mime = res.format === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        var blobUrl = URL.createObjectURL(new Blob([res.bytes], { type: mime }));
+        var base = name.replace(/\.pages$/i, '');
+        emit('converted', { format: res.format, from: 'pages' });
+        openDocument(blobUrl, base + '.' + res.format, true);
       })
       .catch(function (e) { emit('openFailed', { message: errText(e) }); });
   }

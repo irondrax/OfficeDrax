@@ -117,6 +117,10 @@ class EditorActivity : AppCompatActivity() {
     private var dirty = false
     private var opened = false
     private var readOnly = false
+
+    /** Apple Pages: nur Ansicht; Speichern nur als neue Word-/PDF-Datei. */
+    private var viewOnly = false
+    private var viewFormat = "docx"
     private var busy = false
     private var closeAfterSave = false
     private var rendererDead = false
@@ -258,6 +262,9 @@ class EditorActivity : AppCompatActivity() {
             val asset = if (autotest == "fixture") {
                 docName = "Beispiel.${kind.defaultExt}"
                 "officedrax/test/sample.${kind.defaultExt}"
+            } else if (autotest == "pages") {
+                docName = "Beispiel.pages"
+                "officedrax/test/sample.pages"
             } else if (autotest == "variant") {
                 // Testet Varianten wie DOCM/XLTX/PPSX (Öffnen unter Grundendung, Speichern als OOXML).
                 val ext = when (kind) {
@@ -271,6 +278,7 @@ class EditorActivity : AppCompatActivity() {
             } else {
                 "officedrax/templates/blank.${kind.defaultExt}"
             }
+            setViewOnly(docName)
             loadEditor(AppServer.Source.Asset(asset), docName)
             return true
         }
@@ -297,11 +305,17 @@ class EditorActivity : AppCompatActivity() {
         }
         kind = k
         docUri = uri
+        setViewOnly(name)
         docName = name
         persistPermission(uri)
         recents.touch(uri, name)
         loadEditor(AppServer.Source.Content(uri), name)
         return true
+    }
+
+    private fun setViewOnly(name: String) {
+        viewOnly = Formats.isViewOnly(Formats.ext(name))
+        if (viewOnly) readOnly = true
     }
 
     private fun persistPermission(uri: Uri) {
@@ -551,6 +565,7 @@ class EditorActivity : AppCompatActivity() {
                     hideOverlay()
                 }
                 updateUi()
+                if (viewOnly && autotest == null) snack(getString(R.string.pages_view_only))
                 autotestNext()
             }
             "openFailed" -> {
@@ -570,8 +585,12 @@ class EditorActivity : AppCompatActivity() {
                     updateUi()
                 }
             }
+            "converted" -> {
+                viewFormat = data.optString("format", "docx")
+                if (autotest != null) Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST converted $viewFormat")
+            }
             "readonly" -> {
-                readOnly = data.optBoolean("readonly")
+                readOnly = data.optBoolean("readonly") || viewOnly
                 updateUi()
             }
             "saveFailed" -> {
@@ -610,6 +629,10 @@ class EditorActivity : AppCompatActivity() {
     /** „Speichern“: in die Originaldatei zurückschreiben (oder Speicherort wählen). */
     private fun save() {
         if (!opened || busy) return
+        if (viewOnly) {
+            saveAs()
+            return
+        }
         val originalExt = Formats.ext(docName)
         val target = Formats.saveExtFor(originalExt)
         if (docUri != null && target == originalExt) {
@@ -624,7 +647,11 @@ class EditorActivity : AppCompatActivity() {
 
     private fun saveAs() {
         if (!opened || busy) return
-        val formats = kind.exportFormats
+        val formats = when {
+            viewOnly && viewFormat == "pdf" -> listOf("pdf")
+            viewOnly -> listOf("docx", "pdf")
+            else -> kind.exportFormats
+        }
         val labels = formats.map { ext ->
             when (ext) {
                 "docx" -> "Word-Dokument (.docx)"
@@ -836,6 +863,7 @@ class EditorActivity : AppCompatActivity() {
 
         val menu = toolbar.menu
         menu.findItem(R.id.action_read_mode)?.isChecked = readOnly
+        menu.findItem(R.id.action_read_mode)?.isVisible = !viewOnly
         val isPdf = kind == DocKind.PDF
         menu.findItem(R.id.action_signature)?.isVisible = isPdf
         // Bei PDFs ist „Speichern“ schon PDF – die PDF-Export-Einträge wären doppelt.

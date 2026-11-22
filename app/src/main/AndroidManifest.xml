@@ -95,6 +95,8 @@
             <data android:mimeType="application/x-pdf" />
             <data android:mimeType="application/acrobat" />
             <data android:mimeType="text/pdf" />
+            <data android:mimeType="application/vnd.apple.pages" />
+            <data android:mimeType="application/x-iwork-pages-sffpages" />
         </intent-filter>
 
         <!-- Allgemeiner Typ (z. B. application/octet-stream): Endung im Pfad entscheidet. -->
@@ -335,6 +337,16 @@
             <data android:pathPattern=".*\\..*\\.PDF" />
             <data android:pathPattern=".*\\..*\\..*\\.PDF" />
             <data android:pathPattern=".*\\..*\\..*\\..*\\.PDF" />
+            <data android:pathSuffix=".pages" />
+            <data android:pathPattern=".*\\.pages" />
+            <data android:pathPattern=".*\\..*\\.pages" />
+            <data android:pathPattern=".*\\..*\\..*\\.pages" />
+            <data android:pathPattern=".*\\..*\\..*\\..*\\.pages" />
+            <data android:pathSuffix=".PAGES" />
+            <data android:pathPattern=".*\\.PAGES" />
+            <data android:pathPattern=".*\\..*\\.PAGES" />
+            <data android:pathPattern=".*\\..*\\..*\\.PAGES" />
+            <data android:pathPattern=".*\\..*\\..*\\..*\\.PAGES" />
         </intent-filter>
 
         <intent-filter android:label="@string/open_with_label">
@@ -380,6 +392,8 @@
             <data android:mimeType="application/x-pdf" />
             <data android:mimeType="application/acrobat" />
             <data android:mimeType="text/pdf" />
+            <data android:mimeType="application/vnd.apple.pages" />
+            <data android:mimeType="application/x-iwork-pages-sffpages" />
         </intent-filter>
 
         </activity>

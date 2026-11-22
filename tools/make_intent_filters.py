@@ -54,13 +54,16 @@ MIMES = [
     "application/x-pdf",
     "application/acrobat",
     "text/pdf",
+    # Apple Pages (nur Ansicht)
+    "application/vnd.apple.pages",
+    "application/x-iwork-pages-sffpages",
 ]
 
 EXTENSIONS = [
     "docx", "docm", "dotx", "dotm", "doc", "odt", "rtf",
     "xlsx", "xlsm", "xltx", "xltm", "xls", "ods", "csv",
     "pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "ppt", "odp",
-    "pdf",
+    "pdf", "pages",
 ]
 
 # Für den Standard-App-Dialog: Damit OfficeDrax sehen darf, welche App diese Typen gerade öffnet.
