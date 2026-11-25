@@ -214,6 +214,22 @@
       : '',
   ].join('\n');
 
+  /**
+   * Satzanfänge groß schreiben übernimmt der Editor selbst (wie Word). Die automatische
+   * Großschreibung der Tastatur ist abgeschaltet (OfficeWebView), weil sie im leeren
+   * Eingabefeld des Editors jedes Wort für einen Satzanfang hält.
+   */
+  var autoCorrectSet = false;
+  function ensureAutoCorrect() {
+    if (autoCorrectSet || (kind !== 'word' && kind !== 'slide')) return;
+    try {
+      var a = window.Asc && Asc.editor;
+      if (!a || !a.isDocumentLoadComplete || typeof a.asc_SetAutoCorrectFirstLetterOfSentences !== 'function') return;
+      a.asc_SetAutoCorrectFirstLetterOfSentences(true);
+      autoCorrectSet = true;
+    } catch (e) {}
+  }
+
   // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
   function ensureTheme() {
     if (!design.theme) return;
@@ -285,6 +301,7 @@
       var fontSize = document.querySelector('#slot-field-fontsize input');
       if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
       ensureTheme();
+      ensureAutoCorrect();
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
