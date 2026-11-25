@@ -70,8 +70,6 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ $shot_mobile = 0 ] && echo "$log" | grep -q "OFFICEDRAX_AUTOTEST state-after"; then
       adb exec-out screencap -p > "$OUT/$TAG-mobile.png"
       shot_mobile=1
-      # Ins Dokument tippen: Tastatur verbindet sich (Großschreibung der Tastatur muss aus sein).
-      if [ "$TAG" = WORD-fixture ]; then adb shell input tap 540 1500; fi
     fi
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST DONE"; then result=DONE; break; fi
     if echo "$log" | grep -q "OFFICEDRAX_AUTOTEST FAIL"; then result=FAIL; break; fi
@@ -136,6 +134,12 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
   if [ "$TAG" = WORD-fixture ]; then
+    # Ins Dokument tippen (zweimal: Cursor setzen, Tastatur öffnen) – die Tastatur verbindet sich;
+    # deren automatische Großschreibung muss aus sein.
+    adb shell input tap 540 1500; sleep 1; adb shell input tap 540 1500; sleep 4
+    adb exec-out screencap -p > "$OUT/$TAG-keyboard.png"
+    adb shell dumpsys input_method | grep -iE "inputType|mServedView|mInputShown|imeOptions" | head -8
+    adb logcat -d -s OfficeDraxIme:* | tail -3
     ime=$(adb logcat -d -s OfficeDraxIme:* | grep "caps=off" | tail -1)
     echo "CHECK $TAG tastatur: ${ime:-keine Verbindung}"
     # 0x1000/0x2000/0x4000 = automatische Großschreibung (Zeichen/Wörter/Sätze)
