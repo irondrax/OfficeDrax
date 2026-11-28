@@ -21,7 +21,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.radiobutton.MaterialRadioButton
 
 /**
- * Auswahl „Design“: Farbe (Kreise) und Erscheinungsbild (Liste).
+ * Auswahl „Design“: Farbe (Kreise), Struktur (Muster) und Erscheinungsbild (Liste).
  * [onAccentChanged] wird nach einer Farbänderung aufgerufen (Activity neu aufbauen).
  */
 class DesignSheet(
@@ -77,6 +77,61 @@ class DesignSheet(
         root.addView(HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
             addView(row)
+        })
+
+        // ---- Struktur (Muster über der Farbe)
+        root.addView(text(ctx, R.string.design_texture, com.google.android.material.R.attr.textAppearanceTitleSmall, top = 12))
+        val texRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val barColor = Design.barColor(activity, prefs, null)
+        val currentTexture = Design.texture(prefs)
+        for (texture in Design.Texture.values()) {
+            val item = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(4), dp(8), dp(4), dp(4))
+                isClickable = true
+                isFocusable = true
+                contentDescription = ctx.getString(texture.label)
+                val bg = TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, bg, true)
+                setBackgroundResource(bg.resourceId)
+            }
+            val tile = View(ctx).apply {
+                background = TextureDrawable(barColor, texture, resources.displayMetrics.density, strength = 1.6f)
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                    }
+                }
+                foreground = if (texture == currentTexture) {
+                    android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(3), MaterialColors.getColor(ctx, androidx.appcompat.R.attr.colorPrimary, Color.BLACK))
+                    }
+                } else {
+                    null
+                }
+            }
+            item.addView(tile, LinearLayout.LayoutParams(dp(56), dp(40)))
+            item.addView(TextView(ctx).apply {
+                setText(texture.label)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, 0)
+            }, LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT))
+            item.setOnClickListener {
+                if (texture != Design.texture(prefs)) {
+                    prefs.texture = texture.name
+                    dialog.dismiss()
+                    onAccentChanged()
+                }
+            }
+            texRow.addView(item)
+        }
+        root.addView(HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(texRow)
         })
 
         // ---- Erscheinungsbild

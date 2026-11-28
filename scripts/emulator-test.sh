@@ -44,7 +44,7 @@ check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
 # Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK:LINES:MOBILE; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -161,6 +161,9 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     hdr=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"header\\":\\"\([^\\]*\)\\".*/\1/p' | head -1)
     echo "CHECK $TAG header=${hdr:-?}"
     if [ -z "$hdr" ] || echo "$hdr" | grep -q "43, 87, 154"; then echo "Kopfzeilenfarbe nicht übernommen ($TAG)"; status=1; fi
+    # Mobilansicht (Word): Text an die Bildschirmbreite umbrochen
+    if ! echo "$log" | grep "state-after" | grep -q 'mobileView\\":true'; then echo "Mobilansicht nicht aktiv ($TAG)"; status=1; fi
+    echo "CHECK $TAG mobilansicht=$(echo "$log" | grep "state-after" | grep -o 'mobileView\\":[a-z]*' | head -1)"
   fi
 done
 
@@ -192,4 +195,11 @@ adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/nul
 sleep 4
 adb exec-out screencap -p > "$OUT/design-sheet.png"
 if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK design-sheet ok"; else echo "Startseite mit Design-Dialog nicht aktiv"; status=1; fi
+
+# Einstellungsmenü der Startseite (Bildschirmfoto fürs Log)
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_SETTINGS true >/dev/null
+sleep 4
+adb exec-out screencap -p > "$OUT/settings-sheet.png"
+if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK settings-sheet ok"; else echo "Startseite mit Einstellungen nicht aktiv"; status=1; fi
 exit $status

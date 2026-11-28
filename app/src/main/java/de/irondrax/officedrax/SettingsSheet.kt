@@ -1,0 +1,137 @@
+package de.irondrax.officedrax
+
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.divider.MaterialDivider
+import com.google.android.material.materialswitch.MaterialSwitch
+
+/**
+ * Einstellungen (Zahnrad auf der Startseite): alle Einstellungen an einem Ort.
+ */
+class SettingsSheet(
+    private val activity: AppCompatActivity,
+    private val prefs: Prefs,
+    private val updater: Updater,
+    private val actions: Actions,
+) {
+    interface Actions {
+        fun openDesign()
+        fun openUpdates()
+        fun openDefaultApps()
+        fun clearRecents()
+        fun openAbout()
+    }
+
+    private fun dp(v: Int): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), activity.resources.displayMetrics).toInt()
+
+    fun show() {
+        val dialog = BottomSheetDialog(activity)
+        val ctx = dialog.context
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(16))
+        }
+        root.addView(TextView(ctx).apply {
+            setText(R.string.settings_title)
+            appearance(com.google.android.material.R.attr.textAppearanceTitleLarge)
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        })
+
+        fun header(res: Int) = root.addView(TextView(ctx).apply {
+            setText(res)
+            appearance(com.google.android.material.R.attr.textAppearanceLabelLarge)
+            setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
+            setPadding(dp(24), dp(16), dp(24), dp(4))
+        })
+
+        fun row(title: Int, subtitle: String?, trailing: View? = null, onClick: (() -> Unit)?) {
+            val item = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
+                setPadding(dp(24), dp(8), dp(16), dp(8))
+                if (onClick != null) {
+                    isClickable = true
+                    isFocusable = true
+                    val bg = TypedValue()
+                    ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, bg, true)
+                    setBackgroundResource(bg.resourceId)
+                    setOnClickListener { onClick() }
+                }
+            }
+            val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(ctx).apply {
+                setText(title)
+                appearance(com.google.android.material.R.attr.textAppearanceBodyLarge)
+            })
+            if (!subtitle.isNullOrBlank()) {
+                texts.addView(TextView(ctx).apply {
+                    text = subtitle
+                    appearance(com.google.android.material.R.attr.textAppearanceBodyMedium)
+                    setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                })
+            }
+            item.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            trailing?.let { item.addView(it) }
+            root.addView(item)
+        }
+
+        // ---- Darstellung
+        header(R.string.settings_section_look)
+        row(
+            R.string.settings_design,
+            listOf(
+                activity.getString(Design.accent(prefs).label),
+                activity.getString(Design.texture(prefs).label),
+                activity.getString(Design.appearance(prefs).label),
+            ).joinToString(" · "),
+        ) {
+            dialog.dismiss()
+            actions.openDesign()
+        }
+        val mobileSwitch = MaterialSwitch(ctx).apply {
+            isChecked = prefs.mobileView
+            setOnCheckedChangeListener { _, checked -> prefs.mobileView = checked }
+        }
+        row(R.string.settings_mobile_view, activity.getString(R.string.settings_mobile_view_hint), mobileSwitch) {
+            mobileSwitch.toggle()
+        }
+
+        // ---- App
+        root.addView(MaterialDivider(ctx).apply { setPadding(0, dp(8), 0, 0) })
+        header(R.string.settings_section_app)
+        row(R.string.menu_updates, activity.getString(R.string.update_current, updater.currentVersionName)) {
+            dialog.dismiss()
+            actions.openUpdates()
+        }
+        row(R.string.menu_default_apps, activity.getString(R.string.settings_default_hint)) {
+            dialog.dismiss()
+            actions.openDefaultApps()
+        }
+        row(R.string.settings_clear_recents, null) {
+            dialog.dismiss()
+            actions.clearRecents()
+        }
+        row(R.string.menu_about, null) {
+            dialog.dismiss()
+            actions.openAbout()
+        }
+
+        dialog.setContentView(androidx.core.widget.NestedScrollView(ctx).apply { addView(root) })
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+        dialog.show()
+    }
+
+    private fun TextView.appearance(attr: Int) {
+        val tv = TypedValue()
+        if (context.theme.resolveAttribute(attr, tv, true)) setTextAppearance(tv.resourceId)
+    }
+}

@@ -7,6 +7,13 @@
         android:title="@string/action_save"
         app:showAsAction="always" />
     <item
+        android:id="@+id/action_mobile_view"
+        android:checkable="true"
+        android:icon="@drawable/ic_mobile_view"
+        android:title="@string/action_mobile_view"
+        android:visible="false"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_signature"
         android:icon="@drawable/ic_signature"
         android:title="@string/action_signature"

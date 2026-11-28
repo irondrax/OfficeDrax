@@ -120,6 +120,9 @@ class EditorActivity : AppCompatActivity() {
 
     /** Apple Pages: nur Ansicht; Speichern nur als neue Word-/PDF-Datei. */
     private var viewOnly = false
+
+    /** Word: Mobilansicht an (Lesemodus der Engine, das Dokument bleibt unverändert). */
+    private var mobileView = false
     private var viewFormat = "docx"
     private var busy = false
     private var closeAfterSave = false
@@ -177,12 +180,16 @@ class EditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
-        intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.size == 2 }?.let { (accent, appearance) ->
-            prefs.accent = accent
-            prefs.appearance = appearance
+        // CI: „FARBE:ERSCHEINUNGSBILD[:STRUKTUR[:MOBILE]]“
+        intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.size >= 2 }?.let { parts ->
+            prefs.accent = parts[0]
+            prefs.appearance = parts[1]
+            prefs.texture = parts.getOrNull(2) ?: "NONE"
+            prefs.mobileView = parts.getOrNull(3) == "MOBILE"
             Design.applyNightMode(prefs)
         }
         Design.applyTo(this, prefs)
+        mobileView = savedInstanceState?.getBoolean("mobileView") ?: prefs.mobileView
         super.onCreate(savedInstanceState)
         if (intent.hasExtra(EXTRA_SETUP_DEFAULT)) {
             // Die Wahl im Dialog „Öffnen mit“ ist damit gespeichert; zurück zur Startseite.
@@ -356,6 +363,9 @@ class EditorActivity : AppCompatActivity() {
             // Design: Kopfzeilenfarbe und Oberfläche des Editors
             .appendQueryParameter("hc", Design.hex(Design.barColor(this, prefs, kind)))
             .appendQueryParameter("ui", Design.editorTheme(this, prefs))
+            .appendQueryParameter("tx", Design.texture(prefs).key)
+            // Word: Mobilansicht (Text an die Bildschirmbreite umbrochen) – nur Darstellung
+            .appendQueryParameter("mv", if (mobileView) "1" else "0")
             .build()
         webView.loadUrl(url.toString())
     }
@@ -584,6 +594,10 @@ class EditorActivity : AppCompatActivity() {
                     dirty = true
                     updateUi()
                 }
+            }
+            "mobileview" -> {
+                mobileView = data.optBoolean("on")
+                updateUi()
             }
             "converted" -> {
                 viewFormat = data.optString("format", "docx")
@@ -835,6 +849,9 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
+            R.id.action_mobile_view -> if (opened) {
+                sendCommand(JSONObject().put("cmd", "mobileview").put("value", !mobileView))
+            }
             R.id.action_read_mode -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "readonly").put("value", !readOnly))
             }
@@ -843,8 +860,8 @@ class EditorActivity : AppCompatActivity() {
 
     private fun applyKindStyle() {
         val color = Design.barColor(this, prefs, kind)
-        appBar.setBackgroundColor(color)
-        toolbar.setBackgroundColor(color)
+        Design.paintBar(appBar, color, prefs)
+        toolbar.setBackgroundColor(Color.TRANSPARENT)
         findViewById<ImageView>(R.id.loadingIcon).setImageResource(kind.icon)
         overlay.setBackgroundColor(ContextCompat.getColor(this, R.color.editor_canvas))
     }
@@ -865,6 +882,13 @@ class EditorActivity : AppCompatActivity() {
         menu.findItem(R.id.action_read_mode)?.isChecked = readOnly
         menu.findItem(R.id.action_read_mode)?.isVisible = !viewOnly
         val isPdf = kind == DocKind.PDF
+        menu.findItem(R.id.action_mobile_view)?.apply {
+            isVisible = kind == DocKind.WORD
+            isChecked = mobileView
+            isEnabled = opened
+            title = getString(if (mobileView) R.string.action_desktop_view else R.string.action_mobile_view)
+            icon?.alpha = if (mobileView) 255 else 150
+        }
         menu.findItem(R.id.action_signature)?.isVisible = isPdf
         // Bei PDFs ist „Speichern“ schon PDF – die PDF-Export-Einträge wären doppelt.
         menu.findItem(R.id.action_export_pdf)?.isVisible = !isPdf

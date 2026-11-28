@@ -127,7 +127,7 @@ jobs:
       - name: Screenshots ins Log schreiben
         if: always()
         run: |
-          for f in emulator-results/*-fixture-*.png emulator-results/*-pages-*.png emulator-results/*-keyboard.png emulator-results/design-sheet.png; do
+          for f in emulator-results/*-fixture-*.png emulator-results/*-pages-*.png emulator-results/*-keyboard.png emulator-results/design-sheet.png emulator-results/settings-sheet.png; do
             [ -f "$f" ] || continue
             out="${f%.png}.jpg"
             if command -v convert >/dev/null; then convert "$f" -resize 540x -quality 70 "$out"; else cp "$f" "$out"; fi

@@ -47,6 +47,9 @@ class MainActivity : AppCompatActivity() {
         /** Öffnet beim Start direkt die Design-Auswahl (CI-Bildschirmfoto). */
         const val EXTRA_SHOW_DESIGN = "de.irondrax.officedrax.SHOW_DESIGN"
 
+        /** Öffnet beim Start direkt die Einstellungen (CI-Bildschirmfoto). */
+        const val EXTRA_SHOW_SETTINGS = "de.irondrax.officedrax.SHOW_SETTINGS"
+
         /** Nur für den CI-Test: Update-Prüfung mit diesem Token (wird nicht gespeichert). */
         const val EXTRA_TEST_UPDATE_TOKEN = "de.irondrax.officedrax.TEST_UPDATE_TOKEN"
     }
@@ -99,20 +102,18 @@ class MainActivity : AppCompatActivity() {
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         val bar = Design.barColor(this, prefs, null)
-        toolbar.setBackgroundColor(bar)
-        findViewById<View>(R.id.appBar).setBackgroundColor(bar)
+        toolbar.setBackgroundColor(Color.TRANSPARENT)
+        Design.paintBar(findViewById(R.id.appBar), bar, prefs)
+        // Struktur dezent auch auf der Startseite
+        Design.texture(prefs).takeIf { it != Design.Texture.NONE }?.let { t ->
+            val surface = com.google.android.material.color.MaterialColors.getColor(toolbar, android.R.attr.colorBackground)
+            findViewById<View>(R.id.root).background = TextureDrawable(
+                surface, t, resources.displayMetrics.density, strength = 0.45f, dark = !Design.isNight(this),
+            )
+        }
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.action_default_apps -> showDefaultApps()
-                R.id.action_settings -> showSettings()
-                R.id.action_updates -> showUpdates()
-                R.id.action_about -> showAbout()
-                R.id.action_clear_recent -> {
-                    recents.clear()
-                    refresh()
-                }
-            }
+            if (item.itemId == R.id.action_settings) showSettings()
             true
         }
 
@@ -146,6 +147,8 @@ class MainActivity : AppCompatActivity() {
         }
         if (savedInstanceState == null) autoCheckUpdates()
         if (savedInstanceState?.getBoolean("designOpen") == true || intent.getBooleanExtra(EXTRA_SHOW_DESIGN, false)) {
+            toolbar.post { showDesign() }
+        } else if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SHOW_SETTINGS, false)) {
             toolbar.post { showSettings() }
         }
         if (savedInstanceState != null) {
@@ -363,7 +366,21 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- Einstellungen
 
+    /** Einstellungen: alles an einem Ort (Design, Mobilansicht, Updates, Standard-App …). */
     private fun showSettings() {
+        SettingsSheet(this, prefs, updater, object : SettingsSheet.Actions {
+            override fun openDesign() = showDesign()
+            override fun openUpdates() = showUpdates()
+            override fun openDefaultApps() = showDefaultApps()
+            override fun clearRecents() {
+                recents.clear()
+                refresh()
+            }
+            override fun openAbout() = showAbout()
+        }).show()
+    }
+
+    private fun showDesign() {
         designSheet = DesignSheet(this, prefs) {
             reopenDesign = true
             recreate()

@@ -104,6 +104,26 @@
 
     <string name="about_text">OfficeDrax %1$s\n\nWord-, Excel- und PowerPoint-Dateien (DOCX, XLSX, PPTX sowie DOC, ODT, RTF, TXT, XLS, ODS, CSV, PPT, ODP) anzeigen und bearbeiten, PDFs markieren, beschriften und unterschreiben, Apple-Pages-Dateien ansehen – komplett offline auf dem Gerät.\n\nDie Bearbeitung basiert auf den quelloffenen ONLYOFFICE-Editoren (sdkjs und web-apps, © Ascensio System SIA, AGPL-3.0) in der serverlosen Fassung des Projekts ranuts/document (AGPL-3.0) mit dem WebAssembly-Konverter x2t (cryptpad/onlyoffice-x2t-wasm). ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein offizielles ONLYOFFICE-Produkt.\n\nOfficeDrax steht ebenfalls unter der AGPL-3.0. Quellcode: github.com/irondrax/OfficeDrax</string>
     <string name="pages_view_only">Pages-Datei – nur Ansicht. Mit „Speichern“ als Word oder PDF sichern.</string>
+    <!-- Einstellungen, Strukturen, Mobilansicht -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_look">Darstellung</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_design">Design</string>
+    <string name="settings_mobile_view">Word in Mobilansicht öffnen</string>
+    <string name="settings_mobile_view_hint">Text wird an die Bildschirmbreite umbrochen – nur die Anzeige, das Dokument bleibt unverändert. Im Editor jederzeit über das Handy-Symbol umschaltbar.</string>
+    <string name="settings_clear_recents">„Zuletzt verwendet“ leeren</string>
+    <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
+    <string name="action_mobile_view">Mobilansicht</string>
+    <string name="action_desktop_view">Seitenansicht</string>
+    <string name="design_texture">Struktur</string>
+    <string name="texture_none">Glatt</string>
+    <string name="texture_grain">Körnung</string>
+    <string name="texture_lines">Linien</string>
+    <string name="texture_pinstripe">Nadelstreifen</string>
+    <string name="texture_dots">Punkte</string>
+    <string name="texture_grid">Raster</string>
+    <string name="texture_waves">Wellen</string>
+    <string name="texture_checks">Karo</string>
     <!-- Updates -->
     <string name="menu_updates">Updates</string>
     <string name="update_title">Updates</string>

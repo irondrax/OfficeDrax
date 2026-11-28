@@ -215,6 +215,13 @@
             .then(function (p) { emit('readonly', { readonly: !!p.readonly }); })
             .catch(function (e) { emit('error', { message: errText(e) }); });
           break;
+        case 'mobileview':
+          try {
+            var mw = vendorWindow();
+            var on = mw && mw.__officedraxMobileView ? mw.__officedraxMobileView(!!c.value) : false;
+            emit('mobileview', { on: !!on });
+          } catch (e) {}
+          break;
         case 'repaint':
           try {
             var vw = vendorWindow();

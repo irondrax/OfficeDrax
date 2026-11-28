@@ -2,23 +2,9 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_default_apps"
-        android:title="@string/menu_default_apps"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/action_settings"
-        android:title="@string/menu_settings"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_updates"
-        android:title="@string/menu_updates"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_clear_recent"
-        android:title="@string/recent_clear"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_about"
-        android:title="@string/menu_about"
-        app:showAsAction="never" />
+        android:icon="@drawable/ic_settings"
+        android:title="@string/settings_title"
+        app:iconTint="@android:color/white"
+        app:showAsAction="always" />
 </menu>

@@ -24,13 +24,16 @@
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
-    var out = { header: null, theme: null };
+    var out = { header: null, theme: null, texture: null, mobile: false };
     try {
       var q = new URLSearchParams(window.top.location.search);
       var hc = q.get('hc');
       var ui = q.get('ui');
+      var tx = q.get('tx');
       if (hc && /^#[0-9a-fA-F]{6}$/.test(hc)) out.header = hc;
       if (ui && /^theme-[a-z-]+$/.test(ui)) out.theme = ui;
+      if (tx && /^[a-z]+$/.test(tx) && tx !== 'none') out.texture = tx;
+      out.mobile = q.get('mv') === '1';
     } catch (e) {}
     return out;
   })();
@@ -214,6 +217,52 @@
       : '',
   ].join('\n');
 
+  /** PDF: „PDF bearbeiten“ steht im festen linken Bereich jedes Reiters – nur auf der Startseite zeigen. */
+  function pdfEditButtonOnce() {
+    var btn = document.getElementById('slot-btn-tb-edit-mode');
+    if (!btn) return;
+    var active = document.querySelector('.toolbar .tabs li.active a[data-tab]');
+    var tab = active ? active.getAttribute('data-tab') : 'home';
+    var show = tab === 'home';
+    var shown = btn.style.display !== 'none';
+    if (show && !shown) btn.style.removeProperty('display');
+    else if (!show && shown) btn.style.setProperty('display', 'none', 'important');
+  }
+
+  /**
+   * Word: Mobilansicht (Lesemodus der Engine). Der Text wird an die Bildschirmbreite umbrochen;
+   * das Dokument selbst (Seitengröße, Ränder, Layout) bleibt unverändert.
+   */
+  var mobileWanted = design.mobile;
+  function readerOn() {
+    try {
+      return !!(Asc.editor.WordControl && Asc.editor.WordControl.ReaderModeCurrent);
+    } catch (e) {
+      return false;
+    }
+  }
+  function ensureMobileView() {
+    try {
+      var a = window.Asc && Asc.editor;
+      if (!a || !a.isDocumentLoadComplete || typeof a.ChangeReaderMode !== 'function') return;
+      if (mobileWanted !== readerOn()) {
+        a.ChangeReaderMode();
+        notifyMobileView();
+      }
+    } catch (e) {}
+  }
+  function notifyMobileView() {
+    try {
+      var n = window.top.OfficeDraxNative;
+      if (n) n.onEvent('mobileview', JSON.stringify({ on: readerOn() }));
+    } catch (e) {}
+  }
+  window.__officedraxMobileView = function (on) {
+    mobileWanted = !!on;
+    ensureMobileView();
+    return readerOn();
+  };
+
   /**
    * Satzanfänge groß schreiben übernimmt der Editor selbst (wie Word). Die automatische
    * Großschreibung der Tastatur ist abgeschaltet (OfficeWebView), weil sie im leeren
@@ -228,6 +277,77 @@
       a.asc_SetAutoCorrectFirstLetterOfSentences(true);
       autoCorrectSet = true;
     } catch (e) {}
+  }
+
+  /**
+   * Struktur des Designs (Körnung, Linien …) als Kachel für die Kopfzeile – dieselben Muster wie
+   * in der App (Design.Texture). Weiß bzw. schwarz mit geringer Deckkraft über der Kopfzeilenfarbe.
+   */
+  function textureTile(name) {
+    var c = document.createElement('canvas');
+    var g;
+    var size = { grain: 96, lines: 12, pinstripe: 6, dots: 10, grid: 16, waves: 24, checks: 12 }[name];
+    if (!size) return null;
+    c.width = size;
+    c.height = name === 'waves' ? 12 : size;
+    g = c.getContext('2d');
+    g.strokeStyle = 'rgba(255,255,255,0.13)';
+    g.fillStyle = 'rgba(255,255,255,0.14)';
+    g.lineWidth = 1;
+    if (name === 'grain') {
+      var img = g.createImageData(size, size);
+      var seed = 7;
+      for (var i = 0; i < img.data.length; i += 4) {
+        seed = (seed * 16807) % 2147483647;
+        var r = seed / 2147483647;
+        var light = r > 0.5;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 0;
+        img.data[i + 3] = Math.round(Math.abs(r - 0.5) * 2 * 34);
+      }
+      g.putImageData(img, 0, 0);
+    } else if (name === 'lines') {
+      g.beginPath(); g.moveTo(-1, size + 1); g.lineTo(size + 1, -1); g.stroke();
+      g.beginPath(); g.moveTo(-1, 1); g.lineTo(1, -1); g.stroke();
+      g.beginPath(); g.moveTo(size - 1, size + 1); g.lineTo(size + 1, size - 1); g.stroke();
+    } else if (name === 'pinstripe') {
+      g.fillStyle = 'rgba(255,255,255,0.09)';
+      g.fillRect(0, 0, 1, size);
+    } else if (name === 'dots') {
+      g.beginPath(); g.arc(size / 2, size / 2, 1.2, 0, Math.PI * 2); g.fill();
+    } else if (name === 'grid') {
+      g.fillStyle = 'rgba(255,255,255,0.09)';
+      g.fillRect(0, 0, size, 1); g.fillRect(0, 0, 1, size);
+    } else if (name === 'waves') {
+      g.beginPath();
+      for (var x = 0; x <= size; x++) {
+        var y = 6 + 3 * Math.sin((x / size) * Math.PI * 2);
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+    } else if (name === 'checks') {
+      g.fillStyle = 'rgba(255,255,255,0.07)';
+      g.fillRect(0, 0, size / 2, size / 2); g.fillRect(size / 2, size / 2, size / 2, size / 2);
+    }
+    try {
+      return c.toDataURL('image/png');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var textureCss = null;
+  function ensureTexture() {
+    if (!design.texture || !design.header || textureCss !== null || !document.body) return;
+    var url = textureTile(design.texture);
+    textureCss = url
+      ? '.toolbar .tabs, .toolbar .box-tabs .extra, #toolbar:not(.style-off-tabs) .toolbar { background-image: url(' + url + ') !important; }' +
+        '.toolbar .tabs li.active { background-image: none !important; }'
+      : '';
+    if (!textureCss) return;
+    var st = document.createElement('style');
+    st.id = 'officedrax-texture';
+    st.textContent = textureCss;
+    (document.head || document.documentElement).appendChild(st);
   }
 
   // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
@@ -302,6 +422,9 @@
       if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
       ensureTheme();
       ensureAutoCorrect();
+      ensureTexture();
+      if (kind === 'pdf') pdfEditButtonOnce();
+      if (kind === 'word') ensureMobileView();
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
@@ -965,6 +1088,7 @@
       }
       var zoom = getZoom();
       var limits = zoomLimits();
+      var reader = kind === 'word' && readerOn();
       var snap = createSnapshot(el);
       if (snap) snap.canvas.style.transformOrigin = fx + 'px ' + fy + 'px';
       pinch = {
@@ -973,8 +1097,9 @@
         fy: fy,
         dist: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
         zoom: zoom,
-        min: Math.min(1, limits[0] / zoom),
-        max: Math.max(1, limits[1] / zoom),
+        min: reader ? 0.5 : Math.min(1, limits[0] / zoom),
+        max: reader ? 2.5 : Math.max(1, limits[1] / zoom),
+        reader: reader,
         ratio: 1,
         raf: 0,
       };
@@ -1106,6 +1231,22 @@
       pinch = null;
       if (!p) return;
       if (p.raf) cancelAnimationFrame(p.raf);
+      if (p.reader) {
+        // Mobilansicht: zwei Finger ändern die Schriftgröße (Schritte von etwa 25 %).
+        var steps = Math.round(Math.log(p.ratio) / Math.log(1.25));
+        var api = editor();
+        for (var k = 0; k < Math.abs(steps); k++) {
+          try {
+            if (steps > 0) api.IncreaseReaderFontSize();
+            else api.DecreaseReaderFontSize();
+          } catch (e) {}
+        }
+        var snapR = p.snap;
+        setTimeout(function () {
+          if (snapshot === snapR) removeSnapshot();
+        }, 120);
+        return;
+      }
       var target = p.zoom * p.ratio;
       var fit = fitZoom();
       // Nahe an „volle Breite“ einrasten
@@ -1458,6 +1599,11 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
+    if (kind === 'word') s.mobileView = readerOn();
+    if (kind === 'pdf') {
+      var eb = document.getElementById('slot-btn-tb-edit-mode');
+      s.pdfEditVisible = !!(eb && eb.offsetWidth > 0);
+    }
     try {
       s.uiTheme = Common.UI.Themes.currentThemeId();
       var hdr = document.querySelector('.toolbar .tabs');

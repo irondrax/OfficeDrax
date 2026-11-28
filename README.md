@@ -27,10 +27,15 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - **Als PDF speichern**, teilen und drucken (Android-Druckdienst)
 
 ### Für den Touchscreen gemacht
+- **Mobilansicht für Word:** Der Text wird an die Bildschirmbreite umbrochen und gut lesbar
+  dargestellt – zwei Finger ändern die Schriftgröße. Das ist nur eine Ansicht: Seitengröße, Ränder
+  und Layout der Datei bleiben unverändert. Umschalten über das Handy-Symbol im Editor oder als
+  Voreinstellung in den Einstellungen
 - Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
+- Schmale Titelleiste im Editor – mehr Platz für das Dokument
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
 
@@ -38,7 +43,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Lesen auf voller Breite mit denselben Gesten
 - **Markieren:** Textmarker, Unterstreichen, Durchstreichen
 - **Zeichnen:** drei Stifte und Radierer – solange ein Stift aktiv ist, zeichnet ein Finger
-- Kommentare, Textkommentare, Stempel und „PDF bearbeiten“ (Text, Bilder, Formen, Schwärzen)
+- Kommentare, Textkommentare, Stempel und „PDF bearbeiten“ (Text, Bilder, Formen, Schwärzen) – im Reiter Startseite
 - **Unterschriften:** mit dem Finger zeichnen oder als Bild (PNG, JPG, WebP …) importieren –
   der helle Hintergrund eines Fotos wird automatisch durchsichtig. Unterschriften bleiben nur auf
   dem Gerät gespeichert, werden per Tippen eingefügt und lassen sich mit dem Finger verschieben
@@ -54,8 +59,9 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 ### Und außerdem
 - **Standard-App** für Office-, PDF- und Pages-Dateien – OfficeDrax erscheint auch dann unter
   „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
-- **Designs:** acht Farben (Office, Ozean, Petrol, Violett, Bordeaux, Orange, Graphit, Material You)
-  und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
+- **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite
+- **Designs:** acht Farben (Office, Ozean, Petrol, Violett, Bordeaux, Orange, Graphit, Material You),
+  acht Strukturen (Glatt, Körnung, Linien, Nadelstreifen, Punkte, Raster, Wellen, Karo) und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
   wie System) – die Dokumentseiten bleiben immer weiß und originalgetreu
 - **Updates in der App:** ⋮ › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
   Installation Paket, Version und Signatur; auf Wunsch automatisch beim Start

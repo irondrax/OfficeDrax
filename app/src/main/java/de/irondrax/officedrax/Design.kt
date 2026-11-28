@@ -31,6 +31,31 @@ object Design {
         DYNAMIC(R.string.accent_dynamic, R.style.ThemeOverlay_OfficeDrax_Accent_Office, R.color.brand),
     }
 
+    /**
+     * Struktur der Leisten (statt weiterer Farben): ein feines Muster über der Farbe.
+     * [key] ist der Name, den auch der Editor kennt (inject.js, textureTile).
+     */
+    enum class Texture(@StringRes val label: Int, val key: String) {
+        NONE(R.string.texture_none, "none"),
+        GRAIN(R.string.texture_grain, "grain"),
+        LINES(R.string.texture_lines, "lines"),
+        PINSTRIPE(R.string.texture_pinstripe, "pinstripe"),
+        DOTS(R.string.texture_dots, "dots"),
+        GRID(R.string.texture_grid, "grid"),
+        WAVES(R.string.texture_waves, "waves"),
+        CHECKS(R.string.texture_checks, "checks"),
+    }
+
+    fun texture(prefs: Prefs): Texture =
+        runCatching { Texture.valueOf(prefs.texture) }.getOrDefault(Texture.NONE)
+
+    /** Leiste (App-Leiste, Statusleisten-Bereich) in Farbe und Struktur des Designs einfärben. */
+    fun paintBar(view: android.view.View, color: Int, prefs: Prefs) {
+        val t = texture(prefs)
+        if (t == Texture.NONE) view.setBackgroundColor(color)
+        else view.background = TextureDrawable(color, t, view.resources.displayMetrics.density)
+    }
+
     /** Erscheinungsbild: Nachtmodus der App + Oberfläche des Editors (OnlyOffice-Theme). */
     enum class Appearance(@StringRes val label: Int, val nightMode: Int, val editorTheme: String?) {
         LIGHT(R.string.appearance_light, AppCompatDelegate.MODE_NIGHT_NO, "theme-light"),
