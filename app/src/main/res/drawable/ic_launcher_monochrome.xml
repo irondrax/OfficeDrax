@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M38,26h26l12,12v40a4,4 0 0 1 -4,4H38a4,4 0 0 1 -4,-4V30a4,4 0 0 1 4,-4zM41,45h28v7H41zM41,56h28v7H41zM41,67h18v7H41z" />
+    <group android:pivotX="54" android:pivotY="72" android:rotation="-14" android:translateX="-8">
+        <path android:fillColor="#80000000" android:pathData="M45,32h18a6.5,6.5 0 0 1 6.5,6.5v27a6.5,6.5 0 0 1 -6.5,6.5h-18a6.5,6.5 0 0 1 -6.5,-6.5v-27a6.5,6.5 0 0 1 6.5,-6.5z" />
+    </group>
+    <group android:pivotX="54" android:pivotY="72" android:rotation="14" android:translateX="8">
+        <path android:fillColor="#80000000" android:pathData="M45,32h18a6.5,6.5 0 0 1 6.5,6.5v27a6.5,6.5 0 0 1 -6.5,6.5h-18a6.5,6.5 0 0 1 -6.5,-6.5v-27a6.5,6.5 0 0 1 6.5,-6.5z" />
+    </group>
+    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M45,31h18a6.5,6.5 0 0 1 6.5,6.5v29a6.5,6.5 0 0 1 -6.5,6.5h-18a6.5,6.5 0 0 1 -6.5,-6.5v-29a6.5,6.5 0 0 1 6.5,-6.5zM46.7,42.4h14.6a2,2 0 0 1 2,2v0a2,2 0 0 1 -2,2h-14.6a2,2 0 0 1 -2,-2v-0a2,2 0 0 1 2,-2zM46.7,50h14.6a2,2 0 0 1 2,2v0a2,2 0 0 1 -2,2h-14.6a2,2 0 0 1 -2,-2v-0a2,2 0 0 1 2,-2zM46.7,57.6h7.53a2,2 0 0 1 2,2v0a2,2 0 0 1 -2,2h-7.53a2,2 0 0 1 -2,-2v-0a2,2 0 0 1 2,-2z" />
 </vector>

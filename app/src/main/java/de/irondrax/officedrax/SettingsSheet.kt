@@ -89,9 +89,8 @@ class SettingsSheet(
         row(
             R.string.settings_design,
             listOf(
-                activity.getString(Design.accent(prefs).label),
-                activity.getString(Design.texture(prefs).label),
                 activity.getString(Design.appearance(prefs).label),
+                activity.getString(Design.texture(prefs).label),
             ).joinToString(" · "),
         ) {
             dialog.dismiss()

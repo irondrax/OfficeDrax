@@ -75,5 +75,21 @@
                 android:text="@string/loading_engine"
                 android:textAppearance="?attr/textAppearanceBodyMedium" />
         </LinearLayout>
+
+        <!-- Vollbild beenden (nur im Vollbild sichtbar) -->
+        <ImageButton
+            android:id="@+id/fullscreenExit"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="bottom|start"
+            android:layout_margin="12dp"
+            android:alpha="0.85"
+            android:background="@drawable/bg_fullscreen_exit"
+            android:contentDescription="@string/action_fullscreen_exit"
+            android:padding="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_fullscreen_exit"
+            android:visibility="gone"
+            app:tint="#FFFFFF" />
     </FrameLayout>
 </LinearLayout>

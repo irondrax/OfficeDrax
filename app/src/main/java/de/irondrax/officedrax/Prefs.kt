@@ -5,18 +5,13 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    /** Farbe (Design.Accent-Name). */
-    var accent: String
-        get() = sp.getString("accent", null) ?: "OFFICE"
-        set(value) = sp.edit().putString("accent", value).apply()
-
     /** Erscheinungsbild (Design.Appearance-Name). Früher: „Editor folgt System“ (Ja/Nein). */
     var appearance: String
         get() = sp.getString("appearance", null)
             ?: if (sp.getBoolean("editor_system_theme", false)) "SYSTEM" else "LIGHT"
         set(value) = sp.edit().putString("appearance", value).apply()
 
-    /** Struktur der Leisten (Design.Texture-Name). */
+    /** Struktur des Hintergrunds der Startseite (Design.Texture-Name). */
     var texture: String
         get() = sp.getString("texture", null) ?: "NONE"
         set(value) = sp.edit().putString("texture", value).apply()

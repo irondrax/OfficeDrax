@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- moderne Kachel in der Office-Farbe, oben heller -->
+    <path android:pathData="M16,4h16a12,12 0 0 1 12,12v16a12,12 0 0 1 -12,12h-16a12,12 0 0 1 -12,-12v-16a12,12 0 0 1 12,-12z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="4" android:startY="4" android:endX="44" android:endY="44">
+                <item android:offset="0" android:color="#E5534A" />
+                <item android:offset="1" android:color="#A3170F" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="@color/kind_pdf"
-        android:pathData="M9,3h22l11,11v29a2,2 0 0 1 -2,2H9a2,2 0 0 1 -2,-2V5a2,2 0 0 1 2,-2z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillAlpha="0.4"
-        android:pathData="M31,3l11,11h-9a2,2 0 0 1 -2,-2z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M11,22h26v12H11z" />
-    <!-- „PDF“ als einfache Blockbuchstaben -->
-    <path android:fillColor="@color/kind_pdf" android:pathData="M13,24h4.5a2.5,2.5 0 0 1 0,5H15v3h-2zM15,26v1h2.5a0.5,0.5 0 0 0 0,-1z" />
-    <path android:fillColor="@color/kind_pdf" android:pathData="M21,24h3a4,4 0 0 1 0,8h-3zM23,26v4h1a2,2 0 0 0 0,-4z" />
-    <path android:fillColor="@color/kind_pdf" android:pathData="M29,24h6v2h-4v1h3v2h-3v3h-2z" />
+        android:pathData="M11.5,30 V18 H15.5 a3,3 0 0 1 0,6 H11.5 M20.5,18 V30 H22.5 a5,6 0 0 0 0,-12 Z M30.5,30 V18 H36.5 M30.5,24 H35.5"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

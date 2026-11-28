@@ -43,8 +43,8 @@ check_offer "Apple Pages als octet-stream" yes /Download/Brief.pages application
 check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
-# Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK:TOPO:MOBILE; do
+# Letzter Fall: Design „AMOLED + Papier + Mobilansicht“ (bleibt danach gesetzt, daher zuletzt).
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:AMOLED:PAPER:MOBILE; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -133,6 +133,11 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ fehlt ($TAG)"; status=1; fi
+    if [ "$KIND" = WORD ] && [ -z "$DESIGN" ] && [ "$MODE" != pages ]; then
+      pi=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"pageInfo\\":\\"\([0-9]*\/[0-9]*\)\\".*/\1/p' | head -1)
+      echo "CHECK $TAG seitenanzeige=${pi:-keine}"
+      if [ -z "$pi" ]; then echo "Seitenanzeige fehlt ($TAG)"; status=1; fi
+    fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
@@ -157,11 +162,13 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if ! echo "$log" | grep -q "converted docx"; then echo "Pages nicht umgewandelt ($TAG)"; status=1; fi
   fi
   if [ -n "$DESIGN" ]; then
-    # Editor-Oberfläche dunkel, Kopfzeile in der Design-Farbe (Violett, abgedunkelt) statt Word-Blau.
-    if ! echo "$log" | grep "state-after" | grep -q 'uiTheme\\":\\"theme-dark'; then echo "Dunkles Design nicht aktiv ($TAG)"; status=1; fi
+    # Editor-Oberfläche AMOLED (schwarz), Kopfzeile in Word-Blau mit voller Deckkraft.
+    if ! echo "$log" | grep "state-after" | grep -q 'uiTheme\\":\\"theme-night'; then echo "AMOLED-Design nicht aktiv ($TAG)"; status=1; fi
     hdr=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"header\\":\\"\([^\\]*\)\\".*/\1/p' | head -1)
     echo "CHECK $TAG header=${hdr:-?}"
-    if [ -z "$hdr" ] || echo "$hdr" | grep -q "43, 87, 154"; then echo "Kopfzeilenfarbe nicht übernommen ($TAG)"; status=1; fi
+    if [ -z "$hdr" ] || ! echo "$hdr" | grep -q "43, 87, 154"; then echo "Kopfzeile nicht in Word-Blau ($TAG)"; status=1; fi
+    # In der Mobilansicht gibt es keine Seiten – keine Seitenanzeige
+    if ! echo "$log" | grep "state-after" | grep -q 'pageInfo\\":null'; then echo "Seitenanzeige in der Mobilansicht sichtbar ($TAG)"; status=1; fi
     # Mobilansicht (Word): Text an die Bildschirmbreite umbrochen
     if ! echo "$log" | grep "state-after" | grep -q 'mobileView\\":true'; then echo "Mobilansicht nicht aktiv ($TAG)"; status=1; fi
     echo "CHECK $TAG mobilansicht=$(echo "$log" | grep "state-after" | grep -o 'mobileView\\":[a-z]*' | head -1)"

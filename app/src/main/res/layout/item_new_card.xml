@@ -6,15 +6,15 @@
     android:layout_height="wrap_content"
     android:clickable="true"
     android:focusable="true"
-    app:cardCornerRadius="22dp">
+    app:cardCornerRadius="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="18dp"
-        android:paddingBottom="16dp">
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
 
         <FrameLayout
             android:layout_width="wrap_content"
@@ -22,14 +22,14 @@
 
             <ImageView
                 android:id="@+id/newIcon"
-                android:layout_width="52dp"
-                android:layout_height="52dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:importantForAccessibility="no" />
 
             <ImageView
                 android:id="@+id/newPlus"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:layout_gravity="bottom|end"
                 android:background="@drawable/bg_plus_badge"
                 android:importantForAccessibility="no"
@@ -42,15 +42,8 @@
             android:id="@+id/newLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:textAppearance="?attr/textAppearanceTitleSmall" />
 
-        <TextView
-            android:id="@+id/newHint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorOnSurfaceVariant" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- moderne Kachel in der Office-Farbe, oben heller -->
+    <path android:pathData="M16,4h16a12,12 0 0 1 12,12v16a12,12 0 0 1 -12,12h-16a12,12 0 0 1 -12,-12v-16a12,12 0 0 1 12,-12z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="4" android:startY="4" android:endX="44" android:endY="44">
+                <item android:offset="0" android:color="#4A86D8" />
+                <item android:offset="1" android:color="#1F4E93" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="@color/kind_word"
-        android:pathData="M9,3h22l11,11v29a2,2 0 0 1 -2,2H9a2,2 0 0 1 -2,-2V5a2,2 0 0 1 2,-2z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillAlpha="0.4"
-        android:pathData="M31,3l11,11h-9a2,2 0 0 1 -2,-2z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M12,19h24v3H12zM12,25h24v3H12zM12,31h24v3H12zM12,37h15v3H12z" />
+        android:pathData="M13.5,17.5 L18,31 L24,20.5 L30,31 L34.5,17.5"
+        android:strokeWidth="3.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

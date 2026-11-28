@@ -101,24 +101,14 @@ class MainActivity : AppCompatActivity() {
         recents = RecentStore(this)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
-        val bar = Design.barColor(this, prefs, null)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
-        val header = findViewById<View>(R.id.appBar)
-        Design.paintBar(header, bar, prefs)
-        // Kopfbereich mit abgerundeter Unterkante
-        val radius = 28 * resources.displayMetrics.density
-        header.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, -radius.toInt(), view.width, view.height, radius)
-            }
-        }
-        header.clipToOutline = true
-        // Struktur dezent auch auf der Startseite
+        // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
+        Design.paintBar(findViewById(R.id.appBar), Design.barColor(this, prefs, null))
+        // Struktur dezent im Hintergrund der Startseite
         Design.texture(prefs).takeIf { it != Design.Texture.NONE }?.let { t ->
             val surface = com.google.android.material.color.MaterialColors.getColor(toolbar, android.R.attr.colorBackground)
-            findViewById<View>(R.id.root).background = TextureDrawable(
-                surface, t, resources.displayMetrics.density, strength = 0.45f, dark = !Design.isNight(this),
-            )
+            findViewById<View>(R.id.root).background =
+                TextureDrawable(surface, t, resources.displayMetrics.density, !Design.isNight(this))
         }
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
@@ -322,7 +312,6 @@ class MainActivity : AppCompatActivity() {
         card.findViewById<ImageView>(R.id.newPlus).backgroundTintList =
             ColorStateList.valueOf(ContextCompat.getColor(this, kind.color))
         card.findViewById<TextView>(R.id.newLabel).setText(kind.label)
-        card.findViewById<TextView>(R.id.newHint).setText(kind.hint)
         card.contentDescription = getString(R.string.home_new) + ": " + getString(kind.label)
         card.setOnClickListener { startActivity(EditorActivity.newIntent(this, kind)) }
     }
@@ -485,7 +474,6 @@ class MainActivity : AppCompatActivity() {
             val doc = items[position]
             val kind = Formats.kindOf(doc.name)
             holder.icon.setImageResource(kind?.icon ?: R.drawable.ic_kind_word)
-            holder.iconBox.background?.mutate()?.setTint(tint(kind ?: DocKind.WORD, 0.16f))
             holder.name.text = doc.name
             val time = DateUtils.getRelativeTimeSpanString(
                 doc.lastOpened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,

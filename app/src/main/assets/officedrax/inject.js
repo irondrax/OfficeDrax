@@ -24,15 +24,13 @@
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
-    var out = { header: null, theme: null, texture: null, mobile: false };
+    var out = { header: null, theme: null, mobile: false };
     try {
       var q = new URLSearchParams(window.top.location.search);
       var hc = q.get('hc');
       var ui = q.get('ui');
-      var tx = q.get('tx');
       if (hc && /^#[0-9a-fA-F]{6}$/.test(hc)) out.header = hc;
       if (ui && /^theme-[a-z-]+$/.test(ui)) out.theme = ui;
-      if (tx && /^[a-z]+$/.test(tx) && tx !== 'none') out.texture = tx;
       out.mobile = q.get('mv') === '1';
     } catch (e) {}
     return out;
@@ -279,103 +277,6 @@
     } catch (e) {}
   }
 
-  /**
-   * Struktur des Designs (Körnung, Linien …) als Kachel für die Kopfzeile – dieselben Muster wie
-   * in der App (Design.Texture). Weiß bzw. schwarz mit geringer Deckkraft über der Kopfzeilenfarbe.
-   */
-  function textureTile(name) {
-    var c = document.createElement('canvas');
-    var g;
-    var size = { grain: 96, lines: 12, pinstripe: 6, dots: 10, grid: 16, waves: 24, checks: 12 }[name];
-    if (!size) return null;
-    c.width = size;
-    c.height = name === 'waves' ? 12 : size;
-    g = c.getContext('2d');
-    g.strokeStyle = 'rgba(255,255,255,0.13)';
-    g.fillStyle = 'rgba(255,255,255,0.14)';
-    g.lineWidth = 1;
-    if (name === 'grain') {
-      var img = g.createImageData(size, size);
-      var seed = 7;
-      for (var i = 0; i < img.data.length; i += 4) {
-        seed = (seed * 16807) % 2147483647;
-        var r = seed / 2147483647;
-        var light = r > 0.5;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 0;
-        img.data[i + 3] = Math.round(Math.abs(r - 0.5) * 2 * 34);
-      }
-      g.putImageData(img, 0, 0);
-    } else if (name === 'lines') {
-      g.beginPath(); g.moveTo(-1, size + 1); g.lineTo(size + 1, -1); g.stroke();
-      g.beginPath(); g.moveTo(-1, 1); g.lineTo(1, -1); g.stroke();
-      g.beginPath(); g.moveTo(size - 1, size + 1); g.lineTo(size + 1, size - 1); g.stroke();
-    } else if (name === 'pinstripe') {
-      g.fillStyle = 'rgba(255,255,255,0.09)';
-      g.fillRect(0, 0, 1, size);
-    } else if (name === 'dots') {
-      g.beginPath(); g.arc(size / 2, size / 2, 1.2, 0, Math.PI * 2); g.fill();
-    } else if (name === 'grid') {
-      g.fillStyle = 'rgba(255,255,255,0.09)';
-      g.fillRect(0, 0, size, 1); g.fillRect(0, 0, 1, size);
-    } else if (name === 'waves') {
-      g.beginPath();
-      for (var x = 0; x <= size; x++) {
-        var y = 6 + 3 * Math.sin((x / size) * Math.PI * 2);
-        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.stroke();
-    } else if (name === 'checks') {
-      g.fillStyle = 'rgba(255,255,255,0.07)';
-      g.fillRect(0, 0, size / 2, size / 2); g.fillRect(size / 2, size / 2, size / 2, size / 2);
-    }
-    try {
-      return c.toDataURL('image/png');
-    } catch (e) {
-      return null;
-    }
-  }
-
-  var textureCss = null;
-  var textureSize = '';
-  /**
-   * Kopfzeile mit der Struktur des Designs. Das Bild zeichnet die App (gleiche Zeichnung wie ihre
-   * Leiste, inkl. Lichtverlauf); ohne App (Simulation) eine einfache Musterkachel.
-   */
-  function ensureTexture() {
-    if (!design.texture || !design.header || !document.body) return;
-    var tabs = document.querySelector('.toolbar .tabs');
-    var h = Math.max(24, Math.min(80, (tabs && tabs.offsetHeight) || 32));
-    var w = Math.max(1, window.innerWidth || 400);
-    var size = w + 'x' + h;
-    if (textureSize === size && textureCss !== null) return;
-    textureSize = size;
-    var nativeBridge = null;
-    try {
-      nativeBridge = window.OfficeDraxNative || (window.top && window.top.OfficeDraxNative);
-    } catch (e) {}
-    var css = '';
-    var img = nativeBridge && nativeBridge.textureImage ? nativeBridge.textureImage(w, h) : '';
-    var sel = '.toolbar .tabs, .toolbar .box-tabs .extra, #toolbar:not(.style-off-tabs) .toolbar';
-    if (img) {
-      // fest am Fenster ausgerichtet: Reiter und rechter Bereich ergeben ein durchgehendes Bild
-      css = sel + ' { background-image: url(' + img + ') !important; background-size: ' + w + 'px ' + h +
-        'px !important; background-repeat: no-repeat !important; background-attachment: fixed !important;' +
-        ' background-position: 0 0 !important; }';
-    } else {
-      var url = textureTile(design.texture);
-      if (url) css = sel + ' { background-image: url(' + url + ') !important; }';
-    }
-    if (css) css += '.toolbar .tabs li.active { background-image: none !important; }';
-    textureCss = css;
-    var st = document.getElementById('officedrax-texture');
-    if (!st) {
-      st = document.createElement('style');
-      st.id = 'officedrax-texture';
-      (document.head || document.documentElement).appendChild(st);
-    }
-    st.textContent = css;
-  }
-
   // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
   function ensureTheme() {
     if (!design.theme) return;
@@ -448,7 +349,6 @@
       if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
       ensureTheme();
       ensureAutoCorrect();
-      ensureTexture();
       if (kind === 'pdf') pdfEditButtonOnce();
       if (kind === 'word') ensureMobileView();
     }
@@ -459,8 +359,78 @@
     patchToolbarOverflow();
     installTouch();
     installTypingContext();
+    if (kind === 'word') installPageInfo();
     window.__officedraxState = vendorState;
     if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
+  }
+
+  /**
+   * Word: Seitenanzeige „3 / 12“ unten rechts als kleine, halbtransparente Pille. Sie fängt keine
+   * Berührungen ab und ist in der Mobilansicht ausgeblendet (dort gibt es keine Seiten).
+   */
+  var pageInfo = { current: 0, count: 0, shown: false };
+  function installPageInfo() {
+    var pill = null;
+    // Sichtbare Seite: die mit dem größten sichtbaren Anteil (Seitenlage in CSS-Pixeln der Ansicht)
+    function read() {
+      var a = window.Asc && Asc.editor;
+      if (!a || !a.WordControl) return;
+      try {
+        var dd = a.WordControl.m_oDrawingDocument;
+        var count = typeof a.getCountPages === 'function' ? a.getCountPages() : dd.m_lPagesCount;
+        if (count > 0) pageInfo.count = count;
+        var pages = dd.m_arrPages;
+        var view = a.WordControl.m_oEditor && a.WordControl.m_oEditor.HtmlElement;
+        var h = view ? view.clientHeight : 0;
+        var best = -1;
+        var bestVis = 0;
+        if (pages && h) {
+          for (var i = 0; i < pages.length; i++) {
+            var dp = pages[i] && pages[i].drawingPage;
+            if (!dp) continue;
+            if (dp.top > h) break;
+            var vis = Math.min(dp.bottom, h) - Math.max(dp.top, 0);
+            if (vis > bestVis + 1) {
+              bestVis = vis;
+              best = i;
+            }
+          }
+        }
+        if (best < 0) best = typeof a.getCurrentPage === 'function' ? a.getCurrentPage() : dd.m_lCurrentPage;
+        if (best >= 0) pageInfo.current = best + 1;
+      } catch (e) {}
+    }
+    function bottomOffset() {
+      var sb = document.getElementById('statusbar');
+      return 10 + (sb && sb.offsetHeight > 0 && sb.offsetWidth > 0 ? sb.offsetHeight : 0);
+    }
+    function update() {
+      if (!document.body) return;
+      if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'officedrax-pageinfo';
+        pill.setAttribute('aria-hidden', 'true');
+        pill.style.cssText =
+          'position:fixed;right:10px;z-index:10000;pointer-events:none;padding:3px 10px;' +
+          'border-radius:999px;background:rgba(32,33,36,.46);color:#fff;font:500 12px/16px ' +
+          '-apple-system,Roboto,"Segoe UI",sans-serif;letter-spacing:.2px;' +
+          '-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .2s;opacity:0;';
+        document.body.appendChild(pill);
+      }
+      var a = window.Asc && Asc.editor;
+      var show = !!(a && a.isDocumentLoadComplete) && pageInfo.count > 0 && !readerOn();
+      var text = Math.min(Math.max(pageInfo.current, 1), pageInfo.count) + ' / ' + pageInfo.count;
+      if (pill.textContent !== text) pill.textContent = text;
+      var b = bottomOffset() + 'px';
+      if (pill.style.bottom !== b) pill.style.bottom = b;
+      var op = show ? '1' : '0';
+      if (pill.style.opacity !== op) pill.style.opacity = op;
+      pageInfo.shown = show;
+    }
+    setInterval(function () {
+      read();
+      update();
+    }, 300);
   }
 
   /**
@@ -1770,6 +1740,7 @@
       var tt = window.__officedraxTouch;
       s.textFit = !!(tt && tt.textFit && tt.textFit());
       s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
+      s.pageInfo = pageInfo.shown ? pageInfo.current + '/' + pageInfo.count : null;
     }
     if (kind === 'pdf') {
       var eb = document.getElementById('slot-btn-tb-edit-mode');

@@ -23,17 +23,6 @@
             app:title="@string/app_name"
             app:titleMarginStart="16dp" />
 
-        <!-- Kopfbereich: kurze Begrüßung unter der Leiste (abgerundete Unterkante, siehe MainActivity) -->
-        <TextView
-            android:id="@+id/headerSubtitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="22dp"
-            android:text="@string/home_subtitle"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
-            android:textColor="#E6FFFFFF" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView

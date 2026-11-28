@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
+    <!-- moderne Kachel in der Office-Farbe, oben heller -->
+    <path android:pathData="M16,4h16a12,12 0 0 1 12,12v16a12,12 0 0 1 -12,12h-16a12,12 0 0 1 -12,-12v-16a12,12 0 0 1 12,-12z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="4" android:startY="4" android:endX="44" android:endY="44">
+                <item android:offset="0" android:color="#EA6A42" />
+                <item android:offset="1" android:color="#B3360F" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="@color/kind_slide"
-        android:pathData="M9,3h22l11,11v29a2,2 0 0 1 -2,2H9a2,2 0 0 1 -2,-2V5a2,2 0 0 1 2,-2z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillAlpha="0.4"
-        android:pathData="M31,3l11,11h-9a2,2 0 0 1 -2,-2z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M11,19h26v18H11z" />
-    <path android:fillColor="@color/kind_slide" android:pathData="M22,23v5h5a5,5 0 1 1 -5,-5z" />
-    <path android:fillColor="@color/kind_slide" android:pathData="M24,21.5a5,5 0 0 1 5,5h-5z" />
+        android:pathData="M18.5,32 V16.5 H25 a5.5,5.5 0 0 1 0,11 H18.5"
+        android:strokeWidth="3.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

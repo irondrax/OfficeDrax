@@ -37,6 +37,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
@@ -123,6 +125,7 @@ class EditorActivity : AppCompatActivity() {
 
     /** Word: Mobilansicht an (Lesemodus der Engine, das Dokument bleibt unverändert). */
     private var mobileView = false
+    private var fullscreen = false
     private var viewFormat = "docx"
     private var busy = false
     private var closeAfterSave = false
@@ -180,12 +183,11 @@ class EditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
-        // CI: „FARBE:ERSCHEINUNGSBILD[:STRUKTUR[:MOBILE]]“
-        intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.size >= 2 }?.let { parts ->
-            prefs.accent = parts[0]
-            prefs.appearance = parts[1]
-            prefs.texture = parts.getOrNull(2) ?: "NONE"
-            prefs.mobileView = parts.getOrNull(3) == "MOBILE"
+        // CI: „ERSCHEINUNGSBILD[:STRUKTUR[:MOBILE]]“
+        intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.isNotEmpty() }?.let { parts ->
+            prefs.appearance = parts[0]
+            prefs.texture = parts.getOrNull(1) ?: "NONE"
+            prefs.mobileView = parts.getOrNull(2) == "MOBILE"
             Design.applyNightMode(prefs)
         }
         Design.applyTo(this, prefs)
@@ -219,7 +221,12 @@ class EditorActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             appBar.updatePadding(top = bars.top)
-            v.updatePadding(left = bars.left, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom))
+            // Vollbild: Titelleiste weg – oben nur noch Platz für die Kamera-Aussparung lassen
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            v.updatePadding(
+                left = bars.left, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom),
+                top = if (fullscreen) cutout.top else 0,
+            )
             WindowInsetsCompat.CONSUMED
         }
 
@@ -227,8 +234,9 @@ class EditorActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { onMenuItem(it.itemId); true }
         toolbar.setNavigationOnClickListener { attemptClose() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = attemptClose()
+            override fun handleOnBackPressed() = if (fullscreen) setFullscreen(false) else attemptClose()
         })
+        findViewById<View>(R.id.fullscreenExit).setOnClickListener { setFullscreen(false) }
 
         setupWebView()
         if (!openFromIntent(intent)) {
@@ -363,7 +371,6 @@ class EditorActivity : AppCompatActivity() {
             // Design: Kopfzeilenfarbe und Oberfläche des Editors
             .appendQueryParameter("hc", Design.hex(Design.barColor(this, prefs, kind)))
             .appendQueryParameter("ui", Design.editorTheme(this, prefs))
-            .appendQueryParameter("tx", Design.texture(prefs).key)
             // Word: Mobilansicht (Text an die Bildschirmbreite umbrochen) – nur Darstellung
             .appendQueryParameter("mv", if (mobileView) "1" else "0")
             .build()
@@ -501,19 +508,6 @@ class EditorActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ Brücke JS ⇄ App
 
     inner class Bridge {
-        /**
-         * Struktur des Designs als Bild für die Kopfzeile des Editors (gleiche Zeichnung wie
-         * die App-Leiste). Leer, wenn keine Struktur gewählt ist.
-         */
-        @JavascriptInterface
-        fun textureImage(wCss: Int, hCss: Int): String =
-            runCatching {
-                Design.textureImage(
-                    this@EditorActivity, prefs, Design.barColor(this@EditorActivity, prefs, kind),
-                    wCss.coerceIn(1, 3000), hCss.coerceIn(1, 200),
-                )
-            }.getOrNull() ?: ""
-
         @JavascriptInterface
         fun onEvent(type: String, json: String) {
             val data = parseJson(json)
@@ -862,6 +856,7 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
+            R.id.action_fullscreen -> setFullscreen(!fullscreen)
             R.id.action_mobile_view -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "mobileview").put("value", !mobileView))
             }
@@ -871,9 +866,27 @@ class EditorActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Vollbild: Titelleiste und Systemleisten ausblenden. Wischen vom Rand zeigt die Systemleisten
+     * kurz an; „Zurück“ oder die kleine Taste unten links beenden das Vollbild.
+     */
+    private fun setFullscreen(on: Boolean) {
+        fullscreen = on
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (on) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        appBar.visibility = if (on) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.fullscreenExit).visibility = if (on) View.VISIBLE else View.GONE
+        ViewCompat.requestApplyInsets(findViewById(R.id.root))
+    }
+
     private fun applyKindStyle() {
         val color = Design.barColor(this, prefs, kind)
-        Design.paintBar(appBar, color, prefs)
+        Design.paintBar(appBar, color)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         findViewById<ImageView>(R.id.loadingIcon).setImageResource(kind.icon)
         overlay.setBackgroundColor(ContextCompat.getColor(this, R.color.editor_canvas))

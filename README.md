@@ -37,7 +37,9 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
-- Schmale Titelleiste im Editor – mehr Platz für das Dokument
+- Schmale Titelleiste im Editor – mehr Platz für das Dokument; mit dem **Vollbild-Schalter**
+  verschwinden Titel- und Systemleisten ganz („Zurück“ oder die kleine Taste unten links beendet es)
+- **Seitenanzeige** in Word: kleine, halbtransparente Pille unten rechts („3 / 12“)
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
 
@@ -62,11 +64,11 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - **Standard-App** für Office-, PDF- und Pages-Dateien – OfficeDrax erscheint auch dann unter
   „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
 - **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite
-- **Designs:** acht Farben (Office, Ozean, Petrol, Violett, Bordeaux, Orange, Graphit, Material You),
-  zehn Strukturen mit feinem Lichtverlauf (Glatt, Körnung, Linien, Halbton, Blaupause, Wellen, Waben,
-  Höhenlinien, Fischgrät, Bögen) und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
-  wie System) – die Dokumentseiten bleiben immer weiß und originalgetreu
-- **Updates in der App:** ⋮ › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
+- **Design:** immer in den Office-Farben (Word blau, Excel grün, PowerPoint orange, PDF rot);
+  Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System; dazu dezente Strukturen
+  für den Hintergrund der Startseite (Papier, Leinen, Punktraster, Diagonal, Wellen, Millimeter) –
+  die Dokumentseiten bleiben immer weiß und originalgetreu
+- **Updates in der App:** Einstellungen › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
   Installation Paket, Version und Signatur; auf Wunsch automatisch beim Start
 - „Zuletzt verwendet“ mit Filter, „Nur lesen“-Modus, Teilen
 
@@ -75,12 +77,12 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 1. **[OfficeDrax.apk](https://github.com/irondrax/OfficeDrax/releases/latest/download/OfficeDrax.apk)**
    auf dem Handy herunterladen und öffnen.
 2. Android fragt einmalig, ob der Browser bzw. Dateimanager „unbekannte Apps installieren“ darf – erlauben.
-3. Spätere Versionen kommen bequem über **⋮ › Updates** in der App.
+3. Spätere Versionen kommen bequem über **Einstellungen (Zahnrad) › Updates** in der App.
 
 Voraussetzung: Android 8.0 oder neuer. Die App ist recht groß (gut 200 MB), weil die komplette
 Editor-Engine samt Schriften enthalten ist – dafür funktioniert alles ohne Internet.
 
-**Als Standard-App festlegen:** Startseite → ⋮ → *Als Standard-App festlegen*. OfficeDrax zeigt je
+**Als Standard-App festlegen:** Startseite → Zahnrad → *Als Standard-App festlegen*. OfficeDrax zeigt je
 Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öffnen mit“ – dort
 **OfficeDrax** und **Immer** wählen. (Android erlaubt Apps nicht, sich selbst als Standard einzutragen.)
 
@@ -89,7 +91,7 @@ Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öf
 - Dokumente werden ausschließlich auf dem Gerät geöffnet, bearbeitet und gespeichert.
 - Die Editor-Engine wird aus der App selbst geladen – es gibt keinen Dokumentserver.
 - Die einzige Internetverbindung ist die Update-Prüfung (GitHub-Releases dieses Repositorys);
-  sie lässt sich unter ⋮ › Updates abschalten.
+  sie lässt sich unter Einstellungen › Updates abschalten.
 - Unterschriften liegen im privaten App-Speicher und verlassen das Gerät nicht.
 
 ## Warum die Kompatibilität hoch ist
@@ -109,7 +111,7 @@ app/src/main/java/de/irondrax/officedrax/
   EditorActivity.kt      Editor: WebView, Speichern/PDF/Drucken/Teilen, Unterschriften
   OfficeWebView.kt       WebView mit angepasster Tastaturanbindung
   AppServer.kt           liefert Engine und Dateien lokal an die WebView (kein Netzwerk)
-  Design*.kt             Farben und Erscheinungsbilder
+  Design*.kt, TextureDrawable.kt   Office-Farben, Erscheinungsbild, Strukturen der Startseite
   Signature*.kt          Unterschriften zeichnen, importieren, speichern
   Updater.kt, UpdateSheet.kt   Update-Prüfung und Installation
   Formats.kt, DefaultApps.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt

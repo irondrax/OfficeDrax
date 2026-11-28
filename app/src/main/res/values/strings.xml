@@ -3,7 +3,6 @@
     <string name="app_name">OfficeDrax</string>
     <string name="open_with_label">Mit OfficeDrax öffnen</string>
 
-    <string name="home_subtitle">Word, Excel, PowerPoint und PDF – offline auf deinem Gerät.</string>
     <string name="home_new">Neu erstellen</string>
     <string name="home_recent">Zuletzt verwendet</string>
     <string name="home_empty">Noch keine Dateien geöffnet.\nTippe auf „Öffnen“, um ein Dokument, eine Tabelle oder eine Präsentation zu öffnen.</string>
@@ -25,23 +24,12 @@
 
     <string name="menu_settings">Design</string>
     <string name="design_title">Design</string>
-    <string name="design_color">Farbe</string>
     <string name="design_appearance">Erscheinungsbild</string>
     <string name="design_hint">Die Dokumentseiten bleiben immer weiß und originalgetreu.</string>
-    <string name="accent_office">Office</string>
-    <string name="accent_ocean">Ozean</string>
-    <string name="accent_petrol">Petrol</string>
-    <string name="accent_violet">Violett</string>
-    <string name="accent_bordeaux">Bordeaux</string>
-    <string name="accent_orange">Orange</string>
-    <string name="accent_graphite">Graphit</string>
-    <string name="accent_dynamic">Material You</string>
     <string name="appearance_light">Hell</string>
-    <string name="appearance_classic">Klassisch hell</string>
     <string name="appearance_dark">Dunkel</string>
-    <string name="appearance_contrast">Dunkel, hoher Kontrast</string>
-    <string name="appearance_night">Nacht (Schwarz)</string>
-    <string name="appearance_system">Wie System</string>
+    <string name="appearance_amoled">AMOLED (Schwarz)</string>
+    <string name="appearance_system">System</string>
     <string name="more_options">Weitere Optionen</string>
     <string name="menu_about">Über OfficeDrax</string>
     <string name="menu_default_apps">Als Standard-App festlegen</string>
@@ -115,20 +103,17 @@
     <string name="settings_clear_recents">„Zuletzt verwendet“ leeren</string>
     <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
     <string name="action_mobile_view">Mobilansicht</string>
+    <string name="action_fullscreen">Vollbild</string>
+    <string name="action_fullscreen_exit">Vollbild beenden</string>
     <string name="action_desktop_view">Seitenansicht</string>
-    <string name="design_texture">Struktur</string>
-    <string name="texture_none">Glatt</string>
-    <string name="texture_grain">Körnung</string>
-    <string name="texture_lines">Linien</string>
-    <string name="texture_pinstripe">Nadelstreifen</string>
-    <string name="texture_dots">Halbton</string>
-    <string name="texture_grid">Blaupause</string>
-    <string name="texture_waves">Wellen</string>
-    <string name="texture_checks">Karo</string>
-    <string name="texture_honeycomb">Waben</string>
-    <string name="texture_topo">Höhenlinien</string>
-    <string name="texture_herringbone">Fischgrät</string>
-    <string name="texture_arcs">Bögen</string>
+    <string name="design_texture">Struktur des Hintergrunds</string>
+    <string name="texture_none">Keine</string>
+    <string name="texture_paper">Papier</string>
+    <string name="texture_linen">Leinen</string>
+    <string name="texture_dotgrid">Punktraster</string>
+    <string name="texture_diagonal">Diagonal</string>
+    <string name="texture_softwaves">Wellen</string>
+    <string name="texture_millimeter">Millimeter</string>
     <!-- Updates -->
     <string name="menu_updates">Updates</string>
     <string name="update_title">Updates</string>
