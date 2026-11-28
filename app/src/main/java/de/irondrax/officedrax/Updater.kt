@@ -27,9 +27,9 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Sucht im GitHub-Repository nach neuen OfficeDrax-Versionen (Releases „officedrax-v1.0.N“),
- * lädt die APK und startet die Installation. Das Repository ist privat – dafür ist ein
- * GitHub-Zugangstoken mit Lesezugriff nötig; es wird verschlüsselt auf dem Gerät gespeichert.
+ * Sucht im GitHub-Repository nach neuen OfficeDrax-Versionen (Releases „v1.0.N“), lädt die APK
+ * und startet die Installation. Das Repository ist öffentlich; ein GitHub-Zugangstoken ist nur
+ * nötig, falls es wieder privat wird (es wird verschlüsselt auf dem Gerät gespeichert).
  */
 class Updater(private val context: Context) {
 
@@ -108,10 +108,17 @@ class Updater(private val context: Context) {
     // ------------------------------------------------------------------ Prüfen
 
     suspend fun check(overrideToken: String? = null): Check = withContext(Dispatchers.IO) {
-        val tok = overrideToken ?: token
+        var tok = overrideToken ?: token
         try {
-            val conn = open("$API/repos/$REPO/releases?per_page=20", tok)
-            val code = conn.responseCode
+            var conn = open("$API/repos/$REPO/releases?per_page=20", tok)
+            var code = conn.responseCode
+            if (tok != null && code in listOf(401, 403, 404)) {
+                // Öffentliches Repository: ein Token ohne Rechte darauf soll nicht im Weg stehen.
+                conn.disconnect()
+                tok = null
+                conn = open("$API/repos/$REPO/releases?per_page=20", null)
+                code = conn.responseCode
+            }
             if (code != 200) {
                 conn.disconnect()
                 return@withContext when (code) {
@@ -187,6 +194,10 @@ class Updater(private val context: Context) {
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "OfficeDrax-${release.versionName}.apk")
         var conn = open(release.apiAssetUrl, token, accept = "application/octet-stream", follow = false)
+        if (conn.responseCode in listOf(401, 403, 404) && token != null) {
+            conn.disconnect()
+            conn = open(release.apiAssetUrl, null, accept = "application/octet-stream", follow = false)
+        }
         var hops = 0
         while (conn.responseCode in 300..399 && hops++ < 5) {
             val next = conn.getHeaderField("Location") ?: break
@@ -296,13 +307,14 @@ class Updater(private val context: Context) {
     }
 
     companion object {
-        const val REPO = "irondrax/irondrax.github.io"
+        /** Öffentliches Repository der App (früher im privaten Repo „irondrax.github.io“). */
+        const val REPO = "irondrax/OfficeDrax"
         const val RELEASES_PAGE = "https://github.com/$REPO/releases"
         const val TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new"
         private const val API = "https://api.github.com"
         private const val KEY_ALIAS = "officedrax-updater"
-        /** „officedrax-v1.0.23“ → Gruppe 1 = „1.0.23“, Gruppe 2 = Build-Nummer 23 (= versionCode). */
-        private val TAG = Regex("officedrax-v(\\d+\\.\\d+\\.(\\d+))")
+        /** „v1.0.25“ oder „officedrax-v1.0.25“ → Gruppe 1 = „1.0.25“, Gruppe 2 = Build-Nummer 25 (= versionCode). */
+        private val TAG = Regex("(?:officedrax-)?v(\\d+\\.\\d+\\.(\\d+))")
 
         /** Automatische Prüfung höchstens alle 12 Stunden. */
         const val AUTO_INTERVAL_MS = 12L * 60 * 60 * 1000

@@ -1,3 +1,5 @@
+> **Umgezogen:** OfficeDrax wird jetzt im eigenen Repository https://github.com/irondrax/OfficeDrax weiterentwickelt. Dort gibt es auch die Releases; der Updater der App sucht ab Version 1.0.25 dort.
+
 # OfficeDrax
 
 Office-App für Android (getestet für One UI / Android 15–17) zum **Anzeigen und Bearbeiten von

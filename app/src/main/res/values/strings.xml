@@ -118,8 +118,8 @@
     <string name="update_ready">Version %1$s ist geladen. Bestätige die Installation im nächsten Fenster.</string>
     <string name="update_download_failed">Laden fehlgeschlagen: %1$s</string>
     <string name="update_auto">Beim Start automatisch prüfen</string>
-    <string name="update_token_title">GitHub-Zugang</string>
-    <string name="update_token_hint">Das Repository ist privat. Lege auf GitHub ein „Fine-grained token“ an: nur dieses Repository, Berechtigung „Contents: Read-only“. Das Token wird verschlüsselt nur auf diesem Gerät gespeichert.</string>
+    <string name="update_token_title">GitHub-Zugang (optional)</string>
+    <string name="update_token_hint">Updates kommen aus dem öffentlichen Repository github.com/irondrax/OfficeDrax – dafür ist kein Token nötig. Nur falls das Repository privat wird: ein „Fine-grained token“ mit „Contents: Read-only“ für dieses Repository eintragen. Es wird verschlüsselt nur auf diesem Gerät gespeichert.</string>
     <string name="update_token_field">Zugangstoken (github_pat_…)</string>
     <string name="update_token_save">Speichern &amp; prüfen</string>
     <string name="update_token_create">Token erstellen</string>
