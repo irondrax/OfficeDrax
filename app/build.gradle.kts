@@ -19,23 +19,31 @@ android {
         versionName = "1.0.$ciVersionCode"
     }
 
+    // Signaturschluessel: in der CI aus den Repository-Secrets (OFFICEDRAX_KEYSTORE_*), lokal
+    // optional unter keystore/officedrax.jks (nicht im Repository!). Ohne Schluessel wird mit dem
+    // Debug-Schluessel signiert – solche APKs lassen sich nicht als Update installieren.
+    val releaseKeystore = file(System.getenv("OFFICEDRAX_KEYSTORE") ?: "../keystore/officedrax.jks")
+    val hasReleaseKey = releaseKeystore.exists()
+
     signingConfigs {
-        create("release") {
-            // Eigener Schluessel per GitHub-Secrets moeglich, sonst der mitgelieferte.
-            storeFile = file(System.getenv("OFFICEDRAX_KEYSTORE") ?: "../keystore/officedrax.jks")
-            storePassword = System.getenv("OFFICEDRAX_KEYSTORE_PASSWORD") ?: "officedrax"
-            keyAlias = System.getenv("OFFICEDRAX_KEY_ALIAS") ?: "officedrax"
-            keyPassword = System.getenv("OFFICEDRAX_KEY_PASSWORD") ?: "officedrax"
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("OFFICEDRAX_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() } ?: "officedrax"
+                keyAlias = System.getenv("OFFICEDRAX_KEY_ALIAS")?.takeIf { it.isNotEmpty() } ?: "officedrax"
+                keyPassword = System.getenv("OFFICEDRAX_KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: "officedrax"
+            }
         }
     }
 
     buildTypes {
+        val signing = if (hasReleaseKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signing
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signing
         }
     }
 

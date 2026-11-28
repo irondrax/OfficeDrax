@@ -1,109 +1,142 @@
-> **Umgezogen:** OfficeDrax wird jetzt im eigenen Repository https://github.com/irondrax/OfficeDrax weiterentwickelt. Dort gibt es auch die Releases; der Updater der App sucht ab Version 1.0.25 dort.
-
 # OfficeDrax
 
-Office-App für Android (getestet für One UI / Android 15–17) zum **Anzeigen und Bearbeiten von
-DOCX, XLSX, PPTX und PDF** – komplett offline auf dem Gerät.
+**Office für Android – Word, Excel, PowerPoint, PDF und Pages in einer App, komplett offline.**
 
-| | |
-|---|---|
-| **Bearbeiten & speichern** | DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT, CSV |
-| **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT sowie DOCM, DOTX, XLSM, XLTX, PPTM, PPSX, POTX |
-| **PDF** | Lesen, Markieren (Textmarker, Unterstreichen, Durchstreichen), Stifte & Radierer, Kommentare, Textfelder, Stempel, „PDF bearbeiten“ (Text/Bilder/Formen). **Unterschriften**: mit dem Finger zeichnen oder als Bild (PNG, JPG …) importieren, lokal speichern und per Tippen einfügen – danach verschieben und an den Ecken skalieren. Gespeichert wird wieder als PDF. |
-| **Apple Pages** | Nur Ansicht: Pages '09 exakt (eingebettete PDF-Vorschau), Pages 2013+ als nachgebautes Dokument (Text, Formate, Listen, Tabellen, Bilder; Seitenlayout nur ungefähr). „Speichern“ legt eine Word- oder PDF-Kopie an. |
-| **Updates** | ⋮ › Updates: sucht im GitHub-Repository nach neuen Versionen, lädt und installiert sie (prüft Paket, Version und Signatur). Für das private Repository ist ein GitHub-Token mit „Contents: Read-only“ nötig (verschlüsselt gespeichert). Optional automatische Prüfung beim Start. |
-| **Export** | PDF, sowie jedes der obigen Formate („Speichern unter …“) |
-| **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout). Word und PowerPoint öffnen auf voller Bildschirmbreite; mit zwei Fingern lässt sich hineinzoomen (nicht kleiner als volle Breite). Keine Bildlaufleisten – gescrollt wird mit dem Finger. |
-| **Weiteres** | Drucken (Android-Druckdienst), Teilen, „Nur lesen“-Modus, „Zuletzt verwendet“, „Öffnen mit …“ aus anderen Apps |
+[![Build](https://github.com/irondrax/OfficeDrax/actions/workflows/build.yml/badge.svg)](https://github.com/irondrax/OfficeDrax/actions/workflows/build.yml)
+[![Neueste Version](https://img.shields.io/github/v/release/irondrax/OfficeDrax?label=Version)](https://github.com/irondrax/OfficeDrax/releases/latest)
+[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
+
+OfficeDrax öffnet und bearbeitet Microsoft-Office-Dokumente seitengetreu direkt auf dem Handy.
+Dahinter steckt dieselbe Engine wie in den ONLYOFFICE-Editoren – sie ist auf die Office-Formate
+ausgelegt und stellt Dokumente mit echtem Seitenlayout dar, so wie sie am PC aussehen.
+Die Bedienung ist für Touchscreens gemacht (entwickelt und getestet auf einem Samsung Galaxy S24+
+mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Konto und keine Werbung.
+
+**[⬇ OfficeDrax.apk herunterladen](https://github.com/irondrax/OfficeDrax/releases/latest/download/OfficeDrax.apk)** · [Alle Versionen](https://github.com/irondrax/OfficeDrax/releases)
+
+---
+
+## Funktionen
+
+### Word, Excel, PowerPoint
+- **Bearbeiten und speichern:** DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT, CSV
+- **Öffnen** (gespeichert wird als DOCX/XLSX/PPTX): DOC, XLS, PPT sowie DOCM, DOTX, XLSM, XLTX, PPTM, PPSX, POTX
+- Neue Dokumente, Tabellen und Präsentationen direkt auf der Startseite anlegen
+- Werkzeugleiste mit den wichtigen Reitern (z. B. Startseite, Einfügen, Layout, Verweise, Ansicht) –
+  mit dem Finger seitlich verschiebbar
+- **Als PDF speichern**, teilen und drucken (Android-Druckdienst)
+
+### Für den Touchscreen gemacht
+- Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
+- Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
+- Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
+- Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
+- Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
+  (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
+
+### PDF
+- Lesen auf voller Breite mit denselben Gesten
+- **Markieren:** Textmarker, Unterstreichen, Durchstreichen
+- **Zeichnen:** drei Stifte und Radierer – solange ein Stift aktiv ist, zeichnet ein Finger
+- Kommentare, Textkommentare, Stempel und „PDF bearbeiten“ (Text, Bilder, Formen, Schwärzen)
+- **Unterschriften:** mit dem Finger zeichnen oder als Bild (PNG, JPG, WebP …) importieren –
+  der helle Hintergrund eines Fotos wird automatisch durchsichtig. Unterschriften bleiben nur auf
+  dem Gerät gespeichert, werden per Tippen eingefügt und lassen sich mit dem Finger verschieben
+  und vergrößern
+- Gespeichert wird wieder als PDF; Markierungen sind echte PDF-Anmerkungen
+
+### Apple Pages (nur ansehen)
+- Pages '09: originalgetreue Anzeige über die eingebettete PDF-Vorschau
+- Pages 2013 und neuer: Text, Formatierung, Überschriften, Listen, Tabellen und Bilder werden
+  ausgelesen und als Dokument angezeigt (Seitenlayout ungefähr)
+- „Speichern“ legt eine Word- oder PDF-Kopie an
+
+### Und außerdem
+- **Standard-App** für Office-, PDF- und Pages-Dateien – OfficeDrax erscheint auch dann unter
+  „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
+- **Designs:** acht Farben (Office, Ozean, Petrol, Violett, Bordeaux, Orange, Graphit, Material You)
+  und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
+  wie System) – die Dokumentseiten bleiben immer weiß und originalgetreu
+- **Updates in der App:** ⋮ › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
+  Installation Paket, Version und Signatur; auf Wunsch automatisch beim Start
+- „Zuletzt verwendet“ mit Filter, „Nur lesen“-Modus, Teilen
+
+## Installation
+
+1. **[OfficeDrax.apk](https://github.com/irondrax/OfficeDrax/releases/latest/download/OfficeDrax.apk)**
+   auf dem Handy herunterladen und öffnen.
+2. Android fragt einmalig, ob der Browser bzw. Dateimanager „unbekannte Apps installieren“ darf – erlauben.
+3. Spätere Versionen kommen bequem über **⋮ › Updates** in der App.
+
+Voraussetzung: Android 8.0 oder neuer. Die App ist recht groß (gut 200 MB), weil die komplette
+Editor-Engine samt Schriften enthalten ist – dafür funktioniert alles ohne Internet.
+
+**Als Standard-App festlegen:** Startseite → ⋮ → *Als Standard-App festlegen*. OfficeDrax zeigt je
+Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öffnen mit“ – dort
+**OfficeDrax** und **Immer** wählen. (Android erlaubt Apps nicht, sich selbst als Standard einzutragen.)
+
+## Datenschutz
+
+- Dokumente werden ausschließlich auf dem Gerät geöffnet, bearbeitet und gespeichert.
+- Die Editor-Engine wird aus der App selbst geladen – es gibt keinen Dokumentserver.
+- Die einzige Internetverbindung ist die Update-Prüfung (GitHub-Releases dieses Repositorys);
+  sie lässt sich unter ⋮ › Updates abschalten.
+- Unterschriften liegen im privaten App-Speicher und verlassen das Gerät nicht.
 
 ## Warum die Kompatibilität hoch ist
 
-OfficeDrax rendert nicht selbst, sondern bettet die **ONLYOFFICE-Editoren** (sdkjs/web-apps)
-und deren Formatkonverter **x2t** (als WebAssembly) ein – dieselbe Engine, die in ONLYOFFICE Docs
-und den ONLYOFFICE-Desktop-Editoren arbeitet und auf die Microsoft-Office-Formate ausgelegt ist.
-Dokumente werden seitengetreu (Seitenlayout wie in Word) dargestellt. Für exakte Zeilenumbrüche
-liegen metrisch kompatible Schriften bei (z. B. Carlito für Calibri, Liberation für Arial/Times New Roman).
+OfficeDrax rendert nicht selbst, sondern bettet die **ONLYOFFICE-Editoren** (sdkjs/web-apps) und
+deren Formatkonverter **x2t** (WebAssembly) ein – dieselbe Engine wie in ONLYOFFICE Docs und den
+ONLYOFFICE-Desktop-Editoren. Für exakte Zeilenumbrüche liegen metrisch kompatible Schriften bei
+(z. B. Carlito für Calibri, Liberation für Arial/Times New Roman). Die Engine stammt aus dem Projekt
+[ranuts/document](https://github.com/ranuts/document), das ONLYOFFICE ohne Dokumentserver lauffähig
+macht; die verwendete Version ist in `engine.lock` festgelegt.
 
-Die Engine stammt aus dem Projekt [ranuts/document](https://github.com/ranuts/document), das
-ONLYOFFICE ohne Dokumentserver lauffähig macht. Die verwendete Version ist in `engine.lock` festgelegt.
+## Aufbau
 
-## Installieren
-
-1. Im Repository unter **Actions → „OfficeDrax APK“** den neuesten erfolgreichen Lauf öffnen.
-2. Unter *Artifacts* **OfficeDrax-APK** herunterladen und entpacken.
-3. Die `.apk` auf dem Handy öffnen und die Installation erlauben („Unbekannte Apps installieren“).
-
-Updates lassen sich einfach darüber installieren (gleicher Signaturschlüssel).
-
-## Als Standard-App festlegen
-
-Startseite → ⋮ → **Als Standard-App festlegen** (oder die Karte auf der Startseite). OfficeDrax zeigt für
-Word-, Excel- und PowerPoint-Dateien, welche App sie gerade öffnet, und führt mit einem Tipp in den
-Android-Dialog „Öffnen mit“ – dort **OfficeDrax** und **Immer** wählen. Ist bereits eine andere App
-Standard, öffnet OfficeDrax deren App-Infos, wo man unter „Als Standard festlegen“ die
-Standardeinstellungen löscht; danach geht es automatisch weiter. (Android erlaubt Apps nicht, sich
-selbst zur Standard-App zu machen.)
-
-OfficeDrax erscheint auch dann in „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp
-meldet (z. B. Anhänge als `application/octet-stream`) – entscheidend ist dann die Dateiendung.
-Die Dateityp-Filter im Manifest erzeugt `tools/make_intent_filters.py`.
-
-## Bedienung
-
-- **Startseite:** „Neu erstellen“ (Dokument / Tabelle / Präsentation), „Zuletzt verwendet“ mit Filter,
-  Knopf **Öffnen** (Android-Dateiauswahl, auch Google Drive, OneDrive usw.).
-- **App-Leiste im Editor:** 💾 **Speichern** (schreibt in die Originaldatei zurück; DOC/XLS/PPT werden als
-  DOCX/XLSX/PPTX gespeichert), 📄 **Als PDF speichern**, ⋮ Speichern unter …, Als PDF teilen, Datei teilen,
-  Drucken, Nur lesen.
-- **Werkzeugleiste:** Reiter je nach Dateiart – Word: Startseite, Einfügen, Layout, Verweise, Ansicht ·
-  PowerPoint: Startseite, Einfügen, Design, Übergänge, Animation, Ansicht · Excel: Startseite, Einfügen,
-  Layout, Formel, Daten, Ansicht. Die Leiste lässt sich mit dem Finger seitlich verschieben.
-- **Fingergesten im Dokument:** Wischen = scrollen (mit Schwung), Tippen = Cursor setzen,
-  zweimal Tippen = Wort markieren (in Tabellen: Zelle bearbeiten), lange drücken = Kontextmenü
-  (Kopieren, Einfügen …), lange drücken und ziehen = markieren, zwei Finger = zoomen.
-- Die Tastatur erscheint nur beim Tippen ins Dokument. Eine untere Statusleiste gibt es nicht
-  (in Tabellen bleiben dort nur die Blattregister).
-- **Einstellungen** (Startseite ⋮): Editor-Design (hell oder wie System).
+```
+app/src/main/java/de/irondrax/officedrax/
+  MainActivity.kt        Startseite: Neu, Zuletzt verwendet, Öffnen, Design, Updates
+  EditorActivity.kt      Editor: WebView, Speichern/PDF/Drucken/Teilen, Unterschriften
+  OfficeWebView.kt       WebView mit angepasster Tastaturanbindung
+  AppServer.kt           liefert Engine und Dateien lokal an die WebView (kein Netzwerk)
+  Design*.kt             Farben und Erscheinungsbilder
+  Signature*.kt          Unterschriften zeichnen, importieren, speichern
+  Updater.kt, UpdateSheet.kt   Update-Prüfung und Installation
+  Formats.kt, DefaultApps.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt
+app/src/main/assets/officedrax/
+  host.html, host.js     Brücke zwischen App und Editor (postMessage-API)
+  inject.js              mobile Oberfläche, Gesten, volle Breite, Tastatur-Kontext, PDF-Werkzeuge
+  pages.js               Pages-Leser (ZIP, Snappy, Protobuf → DOCX/PDF)
+  templates/, test/      leere Vorlagen und Testdateien für den Emulator-Test
+scripts/                 Engine-Build, Nachbearbeitung, Emulator-Test
+tools/                   Manifest-Generator, lokale Simulation in Chromium (tools/sim)
+```
 
 ## Selbst bauen
 
 Voraussetzungen: JDK 17, Android SDK (compileSdk 36), Node.js ≥ 24, pnpm 11, git.
 
 ```bash
-cd OfficeDrax
-bash scripts/prepare-engine.sh     # lädt & baut die Editor-Engine nach app/src/main/assets/www
+bash scripts/prepare-engine.sh     # Editor-Engine laden und nach app/src/main/assets/www bauen
 ./gradlew assembleRelease          # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Die CI (`.github/workflows/officedrax.yml`) macht genau das und testet die APK anschließend in einem
-Android-Emulator (Dokument/Tabelle/Präsentation öffnen → Oberfläche und Wischen prüfen → PDF-Export → Speichern).
+Ohne eigenen Signaturschlüssel wird mit dem Debug-Schlüssel signiert. Eine so gebaute APK lässt sich
+nicht als Update über die offizielle Version installieren.
 
-### Signatur
+### Builds und Releases (CI)
 
-Zum Signieren liegt `keystore/officedrax.jks` bei (Passwort `officedrax`), damit Updates ohne
-Neuinstallation funktionieren. Wer einen eigenen, geheimen Schlüssel möchte, hinterlegt ihn als
-Repository-Secrets `OFFICEDRAX_KEYSTORE_BASE64`, `OFFICEDRAX_KEYSTORE_PASSWORD`,
-`OFFICEDRAX_KEY_ALIAS`, `OFFICEDRAX_KEY_PASSWORD` (danach einmal deinstallieren und neu installieren).
+Jeder Push auf `main` baut die APK, testet sie in einem Android-Emulator (Word/Excel/PowerPoint/PDF/
+Pages öffnen, Gesten, volle Breite, PDF-Export, Speichern, Unterschrift, Updater) und veröffentlicht
+sie als Release `v1.0.N` mit den Änderungen aus der Commit-Nachricht.
 
-## Aufbau
-
-```
-app/src/main/java/de/irondrax/officedrax/
-  MainActivity.kt      Startseite (Neu, Zuletzt verwendet, Öffnen, Einstellungen)
-  EditorActivity.kt    Editor: WebView, Speichern/PDF/Drucken/Teilen
-  AppServer.kt         liefert Engine & Dateien lokal an die WebView (kein Netzwerk)
-  Formats.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt
-app/src/main/assets/officedrax/
-  host.html, host.js   Brücke zwischen App und Editor (postMessage-Embed-API)
-  inject.js            schlanke Oberfläche, Fingergesten (Scrollen/Zoomen), Download-Umleitung
-  templates/           leere Vorlagen (A4, Calibri 11 / 16:9)
-  test/                Beispieldateien mit Inhalt für den Emulator-Test
-scripts/               Engine-Build, Nachbearbeitung, Emulator-Test
-tools/sim/             lokale Simulation der App in Chromium (Oberfläche, Gesten, Ladezeit)
-```
+Der Signaturschlüssel liegt **nicht** im Repository, sondern in den Repository-Secrets
+`OFFICEDRAX_KEYSTORE_BASE64`, `OFFICEDRAX_KEYSTORE_PASSWORD`, `OFFICEDRAX_KEY_ALIAS` und
+`OFFICEDRAX_KEY_PASSWORD`. Fehlen sie, baut und testet die CI trotzdem, veröffentlicht aber nichts.
 
 ## Lizenz
 
-OfficeDrax steht unter der **GNU AGPL-3.0** (siehe `LICENSE`), da es die AGPL-lizenzierten
+OfficeDrax steht unter der **GNU AGPL-3.0** (siehe [LICENSE](LICENSE)), da es die AGPL-lizenzierten
 ONLYOFFICE-Editoren enthält. ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein
-offizielles ONLYOFFICE-Produkt und steht in keiner Verbindung zu Ascensio System SIA oder Microsoft.
+offizielles ONLYOFFICE-Produkt und steht in keiner Verbindung zu Ascensio System SIA, Microsoft oder Apple.

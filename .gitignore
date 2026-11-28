@@ -6,3 +6,11 @@ local.properties
 # Die Editor-Engine wird beim Build erzeugt (scripts/prepare-engine.sh)
 app/src/main/assets/www/
 .engine/
+
+# Signaturschluessel gehoert nie ins Repository (CI: Secrets)
+keystore/
+*.jks
+*.keystore
+# CI-/Testausgaben
+dist/
+emulator-results/

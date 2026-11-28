@@ -1,5 +1,5 @@
 // Testlauf in Node: node run.js datei.pages [ausgabe]
-require('/home/user/irondrax.github.io/OfficeDrax/app/src/main/assets/officedrax/pages.js');
+require(require('path').join(__dirname, '../../app/src/main/assets/officedrax/pages.js'));
 const fs = require('fs');
 const P = globalThis.OfficeDraxPages;
 (async () => {

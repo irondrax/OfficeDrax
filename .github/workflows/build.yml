@@ -1,0 +1,179 @@
+name: OfficeDrax APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: officedrax-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Versionen setzen die bisherige Zählung fort (1.0.25 war die letzte aus dem alten Repository).
+  VERSION_OFFSET: 25
+
+jobs:
+  build:
+    name: APK bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.apk.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versionsnummer
+        id: version
+        run: echo "version=$(( GITHUB_RUN_NUMBER + VERSION_OFFSET ))" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: pnpm installieren
+        run: npm install -g pnpm@11.4.0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Engine aus dem Cache holen
+        id: engine-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/www
+          key: engine-${{ hashFiles('engine.lock', 'scripts/prepare-engine.sh', 'scripts/postprocess-engine.mjs') }}
+
+      - name: Editor-Engine bauen
+        if: steps.engine-cache.outputs.cache-hit != 'true'
+        run: bash scripts/prepare-engine.sh
+
+      - name: APK bauen
+        id: apk
+        env:
+          OFFICEDRAX_VERSION_CODE: ${{ steps.version.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.OFFICEDRAX_KEYSTORE_BASE64 }}
+          OFFICEDRAX_KEYSTORE_PASSWORD: ${{ secrets.OFFICEDRAX_KEYSTORE_PASSWORD }}
+          OFFICEDRAX_KEY_ALIAS: ${{ secrets.OFFICEDRAX_KEY_ALIAS }}
+          OFFICEDRAX_KEY_PASSWORD: ${{ secrets.OFFICEDRAX_KEY_PASSWORD }}
+        run: |
+          # Der Signaturschlüssel liegt nur in den Repository-Secrets (nie im Code).
+          # Ohne ihn wird mit einem Testschlüssel gebaut und nichts veröffentlicht.
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export OFFICEDRAX_KEYSTORE="$RUNNER_TEMP/release.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Kein Signaturschlüssel (Secret OFFICEDRAX_KEYSTORE_BASE64) – APK nur zum Testen, kein Release."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/OfficeDrax-1.0.$OFFICEDRAX_VERSION_CODE.apk"
+          ls -lh dist
+
+      # APK über den Actions-Cache an die nächsten Jobs geben (Artefakt-Speicher ist begrenzt).
+      - name: APK für Test und Release ablegen
+        uses: actions/cache/save@v4
+        with:
+          path: dist
+          key: officedrax-apk-${{ github.run_id }}
+
+  emulator-test:
+    name: Test im Android-Emulator
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: APK holen
+        uses: actions/cache/restore@v4
+        with:
+          path: dist
+          key: officedrax-apk-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - name: KVM aktivieren
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator starten und testen
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Für die Prüfung des Updaters (Releases dieses Repositorys lesen)
+          UPDATE_TOKEN: ${{ github.token }}
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash scripts/emulator-test.sh "$(ls dist/*.apk | head -1)"
+
+      - name: Screenshots ins Log schreiben
+        if: always()
+        run: |
+          for f in emulator-results/*-fixture-*.png emulator-results/*-pages-*.png emulator-results/*-keyboard.png emulator-results/design-sheet.png; do
+            [ -f "$f" ] || continue
+            out="${f%.png}.jpg"
+            if command -v convert >/dev/null; then convert "$f" -resize 540x -quality 70 "$out"; else cp "$f" "$out"; fi
+            echo "B64BEGIN $(basename "$out")"
+            base64 -w 0 "$out"; echo
+            echo "B64END"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: Emulator-Ergebnisse
+          path: emulator-results
+          retention-days: 14
+
+  release:
+    name: APK veröffentlichen
+    needs: [build, emulator-test]
+    # Nur von main und nur mit dem echten Signaturschlüssel (sonst passt das Update nicht).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: APK holen
+        uses: actions/cache/restore@v4
+        with:
+          path: dist
+          key: officedrax-apk-${{ github.run_id }}
+          fail-on-cache-miss: true
+
+      - name: GitHub-Release mit APK erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          APK=$(ls dist/*.apk | head -1)
+          TAG="v1.0.$VERSION"
+          cp "$APK" OfficeDrax.apk
+          # Versionshinweise aus der Commit-Nachricht (ohne Signaturzeilen) – zeigt auch der Updater der App.
+          printf '%s\n' "$HEAD_MSG" | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md
+          printf '\n---\nIm Emulator getestet (Öffnen, Wischen, PDF-Export, Speichern). Installation: OfficeDrax.apk auf dem Handy öffnen oder in der App unter ⋮ › Updates.\n' >> notes.md
+          gh release create "$TAG" "$APK" OfficeDrax.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "OfficeDrax 1.0.$VERSION" \
+            --notes-file notes.md
