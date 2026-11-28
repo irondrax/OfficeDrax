@@ -176,8 +176,11 @@ if [ -n "${UPDATE_TOKEN:-}" ]; then
     [ -n "$upd" ] && break
   done
   echo "CHECK updater: ${upd#*OFFICEDRAX_UPDATE }"
-  if ! echo "$upd" | grep -qE "result=(UpToDate|Available) .*latest=[0-9]+ .*download=30[27]"; then
-    echo "Updater findet keine Version oder keinen Download"; status=1
+  # Das Repository muss erreichbar sein; gibt es dort schon ein Release, muss auch der Download klappen.
+  if ! echo "$upd" | grep -qE "result=(UpToDate|Available) "; then
+    echo "Updater erreicht das Repository nicht"; status=1
+  elif echo "$upd" | grep -qE "latest=[0-9]+" && ! echo "$upd" | grep -qE "download=30[27]"; then
+    echo "Updater findet keinen Download"; status=1
   fi
 else
   echo "HINWEIS: kein Token für die Updater-Prüfung"

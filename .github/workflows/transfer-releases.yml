@@ -1,0 +1,56 @@
+# Einmalig: Releases aus dem früheren (privaten) Repository irondrax/irondrax.github.io übernehmen.
+# Die APK-Dateien werden unverändert kopiert (gleiche Signatur, Updates funktionieren weiter).
+# Benötigt das Secret OLD_REPO_TOKEN: GitHub-Token mit Lesezugriff (Contents: Read-only) auf das alte Repository.
+name: Releases übernehmen
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: "Versionen (Build-Nummern), Leerzeichen-getrennt"
+        default: "22 23 24 25"
+
+permissions:
+  contents: write
+
+jobs:
+  transfer:
+    name: Releases kopieren
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Kopieren
+        env:
+          OLD_TOKEN: ${{ secrets.OLD_REPO_TOKEN }}
+          NEW_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          set -eu
+          if [ -z "$OLD_TOKEN" ]; then echo "::error::Secret OLD_REPO_TOKEN fehlt"; exit 1; fi
+          # Commit in diesem Repository, der dem Stand der jeweiligen Version entspricht
+          declare -A TARGET=(
+            [22]=e8cc962e5d664052a2832b4bc492ee630afdcced
+            [23]=e8042cb8b30785b14fdd84259de0449c9bb8b32a
+            [24]=e7645701b75e5c5a2de67f860a6a744230add25c
+            [25]=$(git rev-parse HEAD)
+          )
+          newest=$(echo $VERSIONS | tr ' ' '\n' | sort -n | tail -1)
+          for n in $VERSIONS; do
+            tag="v1.0.$n"
+            if GH_TOKEN=$NEW_TOKEN gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$tag gibt es schon"; continue
+            fi
+            mkdir -p "dl/$n"
+            GH_TOKEN=$OLD_TOKEN gh release download "officedrax-v1.0.$n" -R irondrax/irondrax.github.io \
+              -p "OfficeDrax-1.0.$n.apk" -D "dl/$n"
+            cp "dl/$n/OfficeDrax-1.0.$n.apk" "dl/$n/OfficeDrax.apk"
+            ls -l "dl/$n"
+            latest=false; [ "$n" = "$newest" ] && latest=true
+            GH_TOKEN=$NEW_TOKEN gh release create "$tag" "dl/$n/OfficeDrax-1.0.$n.apk" "dl/$n/OfficeDrax.apk" \
+              -R "$GITHUB_REPOSITORY" --target "${TARGET[$n]:-$(git rev-parse HEAD)}" \
+              --title "OfficeDrax 1.0.$n" --notes-file ".github/release-notes/$tag.md" --latest=$latest
+            rm -rf "dl/$n"
+          done
