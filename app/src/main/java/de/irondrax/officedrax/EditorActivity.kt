@@ -501,6 +501,19 @@ class EditorActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ Brücke JS ⇄ App
 
     inner class Bridge {
+        /**
+         * Struktur des Designs als Bild für die Kopfzeile des Editors (gleiche Zeichnung wie
+         * die App-Leiste). Leer, wenn keine Struktur gewählt ist.
+         */
+        @JavascriptInterface
+        fun textureImage(wCss: Int, hCss: Int): String =
+            runCatching {
+                Design.textureImage(
+                    this@EditorActivity, prefs, Design.barColor(this@EditorActivity, prefs, kind),
+                    wCss.coerceIn(1, 3000), hCss.coerceIn(1, 200),
+                )
+            }.getOrNull() ?: ""
+
         @JavascriptInterface
         fun onEvent(type: String, json: String) {
             val data = parseJson(json)

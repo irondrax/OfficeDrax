@@ -44,7 +44,7 @@ check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
 # Letzter Fall: Design „Violett + Dunkel“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK:LINES:MOBILE; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:VIOLET:DARK:TOPO:MOBILE; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -132,6 +132,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     fi
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi

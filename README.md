@@ -32,6 +32,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   und Layout der Datei bleiben unverändert. Umschalten über das Handy-Symbol im Editor oder als
   Voreinstellung in den Einstellungen
 - Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
+- **An Text anpassen** (Word, Reiter Ansicht): zoomt so weit, dass die Textspalte ohne die leeren
+  Seitenränder die Bildschirmbreite füllt – die Auswahl wird gemerkt
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
@@ -61,7 +63,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
 - **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite
 - **Designs:** acht Farben (Office, Ozean, Petrol, Violett, Bordeaux, Orange, Graphit, Material You),
-  acht Strukturen (Glatt, Körnung, Linien, Nadelstreifen, Punkte, Raster, Wellen, Karo) und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
+  zehn Strukturen mit feinem Lichtverlauf (Glatt, Körnung, Linien, Halbton, Blaupause, Wellen, Waben,
+  Höhenlinien, Fischgrät, Bögen) und sechs Erscheinungsbilder (Hell, Klassisch hell, Dunkel, Dunkel mit hohem Kontrast, Nacht,
   wie System) – die Dokumentseiten bleiben immer weiß und originalgetreu
 - **Updates in der App:** ⋮ › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
   Installation Paket, Version und Signatur; auf Wunsch automatisch beim Start

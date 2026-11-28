@@ -103,7 +103,16 @@ class MainActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         val bar = Design.barColor(this, prefs, null)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
-        Design.paintBar(findViewById(R.id.appBar), bar, prefs)
+        val header = findViewById<View>(R.id.appBar)
+        Design.paintBar(header, bar, prefs)
+        // Kopfbereich mit abgerundeter Unterkante
+        val radius = 28 * resources.displayMetrics.density
+        header.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, -radius.toInt(), view.width, view.height, radius)
+            }
+        }
+        header.clipToOutline = true
         // Struktur dezent auch auf der Startseite
         Design.texture(prefs).takeIf { it != Design.Texture.NONE }?.let { t ->
             val surface = com.google.android.material.color.MaterialColors.getColor(toolbar, android.R.attr.colorBackground)
@@ -297,8 +306,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Farbe der Dateiart, sanft auf die Fläche gelegt (Kacheln, Symbolhintergründe). */
+    private fun tint(kind: DocKind, amount: Float): Int {
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            findViewById(R.id.root), com.google.android.material.R.attr.colorSurfaceContainerLow,
+        )
+        val k = ContextCompat.getColor(this, kind.color)
+        return androidx.core.graphics.ColorUtils.blendARGB(surface, k, if (Design.isNight(this)) amount * 1.6f else amount)
+    }
+
     private fun setupNewCard(id: Int, kind: DocKind) {
         val card = findViewById<View>(id)
+        (card as? com.google.android.material.card.MaterialCardView)?.setCardBackgroundColor(tint(kind, 0.10f))
         card.findViewById<ImageView>(R.id.newIcon).setImageResource(kind.icon)
         card.findViewById<ImageView>(R.id.newPlus).backgroundTintList =
             ColorStateList.valueOf(ContextCompat.getColor(this, kind.color))
@@ -451,6 +470,7 @@ class MainActivity : AppCompatActivity() {
 
         inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val icon: ImageView = view.findViewById(R.id.recentIcon)
+            val iconBox: View = view.findViewById(R.id.recentIconBox)
             val name: TextView = view.findViewById(R.id.recentName)
             val info: TextView = view.findViewById(R.id.recentInfo)
             val more: ImageButton = view.findViewById(R.id.recentMore)
@@ -465,11 +485,14 @@ class MainActivity : AppCompatActivity() {
             val doc = items[position]
             val kind = Formats.kindOf(doc.name)
             holder.icon.setImageResource(kind?.icon ?: R.drawable.ic_kind_word)
+            holder.iconBox.background?.mutate()?.setTint(tint(kind ?: DocKind.WORD, 0.16f))
             holder.name.text = doc.name
             val time = DateUtils.getRelativeTimeSpanString(
                 doc.lastOpened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             )
-            holder.info.text = "$time · ${RecentStore.locationLabel(doc.authority)}"
+            val ext = Formats.ext(doc.name).uppercase()
+            holder.info.text = listOf(ext, time.toString(), RecentStore.locationLabel(doc.authority))
+                .filter { it.isNotBlank() }.joinToString(" · ")
             holder.itemView.setOnClickListener { openRecent(doc) }
             holder.more.setOnClickListener { anchor ->
                 val popup = PopupMenu(anchor.context, anchor)

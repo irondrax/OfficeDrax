@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
+import kotlin.math.roundToInt
 
 /**
  * Designs: Farbe (Akzent) und Erscheinungsbild (hell/dunkel …) für App und Editor.
@@ -35,19 +36,45 @@ object Design {
      * Struktur der Leisten (statt weiterer Farben): ein feines Muster über der Farbe.
      * [key] ist der Name, den auch der Editor kennt (inject.js, textureTile).
      */
-    enum class Texture(@StringRes val label: Int, val key: String) {
+    enum class Texture(@StringRes val label: Int, val key: String, val selectable: Boolean = true) {
         NONE(R.string.texture_none, "none"),
         GRAIN(R.string.texture_grain, "grain"),
         LINES(R.string.texture_lines, "lines"),
-        PINSTRIPE(R.string.texture_pinstripe, "pinstripe"),
         DOTS(R.string.texture_dots, "dots"),
         GRID(R.string.texture_grid, "grid"),
         WAVES(R.string.texture_waves, "waves"),
-        CHECKS(R.string.texture_checks, "checks"),
+        HONEYCOMB(R.string.texture_honeycomb, "honeycomb"),
+        TOPO(R.string.texture_topo, "topo"),
+        HERRINGBONE(R.string.texture_herringbone, "herringbone"),
+        ARCS(R.string.texture_arcs, "arcs"),
+
+        // frühere Muster – nicht mehr auswählbar, gespeicherte Auswahl bleibt gültig
+        PINSTRIPE(R.string.texture_lines, "lines", selectable = false),
+        CHECKS(R.string.texture_grid, "grid", selectable = false),
     }
 
+    fun selectableTextures(): List<Texture> = Texture.values().filter { it.selectable }
+
     fun texture(prefs: Prefs): Texture =
-        runCatching { Texture.valueOf(prefs.texture) }.getOrDefault(Texture.NONE)
+        when (val t = runCatching { Texture.valueOf(prefs.texture) }.getOrDefault(Texture.NONE)) {
+            Texture.PINSTRIPE -> Texture.LINES
+            Texture.CHECKS -> Texture.GRID
+            else -> t
+        }
+
+    /**
+     * Struktur als Bild für die Kopfzeile des Editors (data:-URL, PNG). [wDp]×[hDp] in CSS-Pixeln,
+     * gezeichnet in voller Auflösung – genau dieselbe Zeichnung wie auf den Leisten der App.
+     */
+    fun textureImage(context: Context, prefs: Prefs, color: Int, wDp: Int, hDp: Int): String? {
+        val t = texture(prefs)
+        if (t == Texture.NONE) return null
+        val dens = context.resources.displayMetrics.density
+        val bmp = TextureDrawable.render(color, t, (wDp * dens).roundToInt(), (hDp * dens).roundToInt(), dens)
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+        return "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+    }
 
     /** Leiste (App-Leiste, Statusleisten-Bereich) in Farbe und Struktur des Designs einfärben. */
     fun paintBar(view: android.view.View, color: Int, prefs: Prefs) {

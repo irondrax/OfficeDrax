@@ -84,7 +84,7 @@ class DesignSheet(
         val texRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val barColor = Design.barColor(activity, prefs, null)
         val currentTexture = Design.texture(prefs)
-        for (texture in Design.Texture.values()) {
+        for (texture in Design.selectableTextures()) {
             val item = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL

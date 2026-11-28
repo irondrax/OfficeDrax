@@ -3,6 +3,7 @@
     <string name="app_name">OfficeDrax</string>
     <string name="open_with_label">Mit OfficeDrax öffnen</string>
 
+    <string name="home_subtitle">Word, Excel, PowerPoint und PDF – offline auf deinem Gerät.</string>
     <string name="home_new">Neu erstellen</string>
     <string name="home_recent">Zuletzt verwendet</string>
     <string name="home_empty">Noch keine Dateien geöffnet.\nTippe auf „Öffnen“, um ein Dokument, eine Tabelle oder eine Präsentation zu öffnen.</string>
@@ -120,10 +121,14 @@
     <string name="texture_grain">Körnung</string>
     <string name="texture_lines">Linien</string>
     <string name="texture_pinstripe">Nadelstreifen</string>
-    <string name="texture_dots">Punkte</string>
-    <string name="texture_grid">Raster</string>
+    <string name="texture_dots">Halbton</string>
+    <string name="texture_grid">Blaupause</string>
     <string name="texture_waves">Wellen</string>
     <string name="texture_checks">Karo</string>
+    <string name="texture_honeycomb">Waben</string>
+    <string name="texture_topo">Höhenlinien</string>
+    <string name="texture_herringbone">Fischgrät</string>
+    <string name="texture_arcs">Bögen</string>
     <!-- Updates -->
     <string name="menu_updates">Updates</string>
     <string name="update_title">Updates</string>

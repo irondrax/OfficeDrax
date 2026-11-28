@@ -19,6 +19,11 @@
         <item name="android:theme">@style/ThemeOverlay.OfficeDrax.ColoredBar</item>
     </style>
 
+    <style name="TextAppearance.OfficeDrax.Section" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.01</item>
+    </style>
+
     <style name="TextAppearance.OfficeDrax.EditorTitle" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textSize">14sp</item>
         <item name="android:textColor">#FFFFFF</item>

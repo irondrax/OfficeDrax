@@ -336,18 +336,44 @@
   }
 
   var textureCss = null;
+  var textureSize = '';
+  /**
+   * Kopfzeile mit der Struktur des Designs. Das Bild zeichnet die App (gleiche Zeichnung wie ihre
+   * Leiste, inkl. Lichtverlauf); ohne App (Simulation) eine einfache Musterkachel.
+   */
   function ensureTexture() {
-    if (!design.texture || !design.header || textureCss !== null || !document.body) return;
-    var url = textureTile(design.texture);
-    textureCss = url
-      ? '.toolbar .tabs, .toolbar .box-tabs .extra, #toolbar:not(.style-off-tabs) .toolbar { background-image: url(' + url + ') !important; }' +
-        '.toolbar .tabs li.active { background-image: none !important; }'
-      : '';
-    if (!textureCss) return;
-    var st = document.createElement('style');
-    st.id = 'officedrax-texture';
-    st.textContent = textureCss;
-    (document.head || document.documentElement).appendChild(st);
+    if (!design.texture || !design.header || !document.body) return;
+    var tabs = document.querySelector('.toolbar .tabs');
+    var h = Math.max(24, Math.min(80, (tabs && tabs.offsetHeight) || 32));
+    var w = Math.max(1, window.innerWidth || 400);
+    var size = w + 'x' + h;
+    if (textureSize === size && textureCss !== null) return;
+    textureSize = size;
+    var nativeBridge = null;
+    try {
+      nativeBridge = window.OfficeDraxNative || (window.top && window.top.OfficeDraxNative);
+    } catch (e) {}
+    var css = '';
+    var img = nativeBridge && nativeBridge.textureImage ? nativeBridge.textureImage(w, h) : '';
+    var sel = '.toolbar .tabs, .toolbar .box-tabs .extra, #toolbar:not(.style-off-tabs) .toolbar';
+    if (img) {
+      // fest am Fenster ausgerichtet: Reiter und rechter Bereich ergeben ein durchgehendes Bild
+      css = sel + ' { background-image: url(' + img + ') !important; background-size: ' + w + 'px ' + h +
+        'px !important; background-repeat: no-repeat !important; background-attachment: fixed !important;' +
+        ' background-position: 0 0 !important; }';
+    } else {
+      var url = textureTile(design.texture);
+      if (url) css = sel + ' { background-image: url(' + url + ') !important; }';
+    }
+    if (css) css += '.toolbar .tabs li.active { background-image: none !important; }';
+    textureCss = css;
+    var st = document.getElementById('officedrax-texture');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'officedrax-texture';
+      (document.head || document.documentElement).appendChild(st);
+    }
+    st.textContent = css;
   }
 
   // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
@@ -882,7 +908,7 @@
     }
 
     function scrollBy(dx, dy) {
-      if (dx && atFit()) dx = 0; // volle Breite: kein seitliches Verschieben
+      if (dx && (atFit() || textFit)) dx = 0; // volle Breite / an Text angepasst: kein seitliches Verschieben
       boostPaint();
       try {
         var s = scrollApis();
@@ -962,7 +988,112 @@
 
     /** Bei voller Breite die Seite bündig halten (z. B. nachdem der Editor zum Cursor gescrollt hat). */
     function keepAligned() {
-      if (atFit()) alignLeft();
+      if (textFit) alignText();
+      else if (atFit()) alignLeft();
+    }
+
+    // ---- Word: „An Text anpassen“ (Ansicht) -------------------------------------
+    //
+    // Zoomt so weit, dass die Textspalte (Seitenbreite minus linker und rechter Rand) die
+    // Bildschirmbreite füllt. Die ungenutzten Ränder liegen dann außerhalb des Bildes; seitlich
+    // verschieben ist gesperrt. Gespeichert wird nichts im Dokument – nur die Ansicht ändert sich.
+    var TEXT_FIT_KEY = 'officedrax-textfit';
+    var textFit = false;
+    var textFitWanted = false;
+    try {
+      textFitWanted = kind === 'word' && localStorage.getItem(TEXT_FIT_KEY) === '1';
+    } catch (e) {}
+
+    function sectionMargins() {
+      try {
+        var sp = editor().asc_GetSectionProps();
+        var w = sp.get_W();
+        var l = sp.get_LeftMargin();
+        var r = sp.get_RightMargin();
+        // 3 mm Luft lassen, damit der Text nicht am Bildschirmrand klebt
+        l = Math.max(0, l - 3);
+        r = Math.max(0, r - 3);
+        if (w > 0 && w - l - r > 20) return { w: w, l: l, r: r };
+      } catch (e) {}
+      return null;
+    }
+
+    function textFitZoom() {
+      var fit = fitZoom();
+      var m = sectionMargins();
+      if (!fit || !m) return null;
+      return (fit * m.w) / (m.w - m.l - m.r);
+    }
+
+    /** Linken Seitenrand aus dem Bild schieben: Textbeginn bündig am linken Rand. */
+    function alignText() {
+      var m = sectionMargins();
+      var apis = scrollApis();
+      try {
+        var d = editor().WordControl.m_oDrawingDocument;
+        var page = d.m_arrPages[d.m_lDrawingFirst];
+        if (!m || !page || !page.drawingPage || !apis.h) return;
+        var pxPerMm = (page.drawingPage.right - page.drawingPage.left) / page.width_mm;
+        var want = -m.l * pxPerMm; // linke Seitenkante liegt um den Rand links außerhalb
+        var diff = page.drawingPage.left - want;
+        if (Math.abs(diff) > 0.5) apis.h.scrollByX(diff);
+      } catch (e) {}
+    }
+
+    function setTextFit(on) {
+      if (kind !== 'word') return false;
+      if (on && readerOn()) return false; // in der Mobilansicht gibt es keine Ränder
+      var z = on ? textFitZoom() : null;
+      if (on && !z) return false;
+      textFit = !!on;
+      textFitWanted = textFit;
+      try {
+        localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
+      } catch (e) {}
+      if (textFit) {
+        fitMode = false;
+        setZoom(z);
+        alignText();
+        setTimeout(alignText, 60);
+        setTimeout(alignText, 250);
+      } else {
+        fitWidth();
+      }
+      updateTextFitButton();
+      return textFit;
+    }
+
+    /** Schaltfläche „An Text anpassen“ im Reiter Ansicht (neben „An Breite anpassen“). */
+    function ensureTextFitButton() {
+      if (kind !== 'word' || document.getElementById('slot-btn-officedrax-textfit')) return;
+      // direkt hinter der Gruppe „Seite anpassen / An Breite anpassen“ (= vor „Auf 100 % zoomen“)
+      var zoom100 = document.getElementById('slot-btn-zoom-100');
+      var group = zoom100 && zoom100.closest('.group');
+      if (!group || !group.parentNode) return;
+      var g = document.createElement('div');
+      g.className = 'group small';
+      g.innerHTML =
+        '<span class="btn-slot text" id="slot-btn-officedrax-textfit" style="text-align:center;">' +
+        '<button type="button" class="btn btn-toolbar" style="display:flex;align-items:center;">' +
+        '<svg viewBox="0 0 20 20" width="20" height="20" style="margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.3">' +
+        '<rect x="2.5" y="2.5" width="15" height="15" rx="1"/>' +
+        '<path d="M6 7h8M6 10h8M6 13h6"/><path d="M2.5 10H0.8M19.2 10h-1.7"/></svg>' +
+        '<span class="caption">An Text anpassen</span></button></span>';
+      group.parentNode.insertBefore(g, group);
+      g.querySelector('button').addEventListener('click', function (e) {
+        e.preventDefault();
+        setTextFit(!textFit);
+      });
+      updateTextFitButton();
+    }
+
+    function updateTextFitButton() {
+      var b = document.querySelector('#slot-btn-officedrax-textfit button');
+      if (!b) return;
+      b.classList.toggle('active', textFit);
+      var disabled = readerOn();
+      b.disabled = disabled;
+      b.style.opacity = disabled ? '0.4' : '';
     }
 
     /** Bei voller Breite: Seite bündig an den linken Rand schieben (kein Versatz, nichts abgeschnitten). */
@@ -1252,6 +1383,10 @@
       // Nahe an „volle Breite“ einrasten
       if (fit && target <= fit * 1.04) target = fit;
       fitMode = !!fit && target === fit;
+      if (textFit) {
+        textFit = false; // eigener Zoom per Geste beendet „An Text anpassen“
+        updateTextFitButton();
+      }
       if (Math.abs(target - p.zoom) < 0.5) {
         removeSnapshot();
         return;
@@ -1534,7 +1669,8 @@
       window.addEventListener('resize', function () {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(function () {
-          if (fitMode) fitWidth();
+          if (textFit) setTextFit(true);
+          else if (fitMode) fitWidth();
         }, 200);
       });
       // Zoom-Knöpfe des Editors (Reiter „Ansicht“) dürfen nicht unter „volle Breite“ gehen;
@@ -1548,6 +1684,31 @@
         var z = getZoom();
         var widthChanged = lastFit && Math.abs(fit - lastFit) > 0.3;
         lastFit = fit;
+        if (kind === 'word') {
+          ensureTextFitButton();
+          if (textFit && readerOn()) {
+            textFit = false;
+            updateTextFitButton();
+          }
+          // gemerkte Ansicht beim Öffnen wiederherstellen
+          if (textFitWanted && !textFit && !readerOn() && !state && !fling) setTextFit(true);
+          if (textFit) {
+            var tz = textFitZoom();
+            if (widthChanged && tz) setTextFit(true);
+            else if (tz && Math.abs(z - tz) > 0.5) {
+              // Zoom über die Knöpfe des Editors geändert
+              textFit = false;
+              textFitWanted = false;
+              try {
+                localStorage.setItem(TEXT_FIT_KEY, '0');
+              } catch (e) {}
+              updateTextFitButton();
+            } else if (!state && !fling) {
+              alignText();
+            }
+            return;
+          }
+        }
         if (z < fit - 0.3 || (widthChanged && fitMode)) fitWidth();
         else if (z <= fit + 0.3 && !state && !fling) keepAligned();
         else if (!widthChanged && fitMode && Math.abs(z - fit) > 0.3) fitMode = false; // Zoom-Knopf benutzt
@@ -1581,6 +1742,11 @@
       fitWidth: fitWidth,
       fitZoom: fitZoom,
       pageLeft: pageLeft,
+      setTextFit: setTextFit,
+      textFit: function () {
+        return textFit;
+      },
+      textFitZoom: textFitZoom,
       toolActive: toolActive,
     };
   }
@@ -1599,7 +1765,12 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
-    if (kind === 'word') s.mobileView = readerOn();
+    if (kind === 'word') {
+      s.mobileView = readerOn();
+      var tt = window.__officedraxTouch;
+      s.textFit = !!(tt && tt.textFit && tt.textFit());
+      s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
+    }
     if (kind === 'pdf') {
       var eb = document.getElementById('slot-btn-tb-edit-mode');
       s.pdfEditVisible = !!(eb && eb.offsetWidth > 0);
