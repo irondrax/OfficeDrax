@@ -83,7 +83,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: dist
-          key: officedrax-apk-${{ github.run_id }}
+          key: officedrax-apk-${{ github.run_id }}-${{ github.run_attempt }}
 
   emulator-test:
     name: Test im Android-Emulator
@@ -99,7 +99,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: dist
-          key: officedrax-apk-${{ github.run_id }}
+          key: officedrax-apk-${{ github.run_id }}-${{ github.run_attempt }}
           fail-on-cache-miss: true
 
       - name: KVM aktivieren
@@ -157,7 +157,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: dist
-          key: officedrax-apk-${{ github.run_id }}
+          key: officedrax-apk-${{ github.run_id }}-${{ github.run_attempt }}
           fail-on-cache-miss: true
 
       - name: GitHub-Release mit APK erstellen
