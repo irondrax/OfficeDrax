@@ -9,6 +9,7 @@ DOCX, XLSX, PPTX und PDF** – komplett offline auf dem Gerät.
 | **Öffnen (Speichern als OOXML)** | DOC, XLS, PPT sowie DOCM, DOTX, XLSM, XLTX, PPTM, PPSX, POTX |
 | **PDF** | Lesen, Markieren (Textmarker, Unterstreichen, Durchstreichen), Stifte & Radierer, Kommentare, Textfelder, Stempel, „PDF bearbeiten“ (Text/Bilder/Formen). **Unterschriften**: mit dem Finger zeichnen oder als Bild (PNG, JPG …) importieren, lokal speichern und per Tippen einfügen – danach verschieben und an den Ecken skalieren. Gespeichert wird wieder als PDF. |
 | **Apple Pages** | Nur Ansicht: Pages '09 exakt (eingebettete PDF-Vorschau), Pages 2013+ als nachgebautes Dokument (Text, Formate, Listen, Tabellen, Bilder; Seitenlayout nur ungefähr). „Speichern“ legt eine Word- oder PDF-Kopie an. |
+| **Updates** | ⋮ › Updates: sucht im GitHub-Repository nach neuen Versionen, lädt und installiert sie (prüft Paket, Version und Signatur). Für das private Repository ist ein GitHub-Token mit „Contents: Read-only“ nötig (verschlüsselt gespeichert). Optional automatische Prüfung beim Start. |
 | **Export** | PDF, sowie jedes der obigen Formate („Speichern unter …“) |
 | **Ansicht** | Seitengetreue Darstellung (echtes Seitenlayout). Word und PowerPoint öffnen auf voller Bildschirmbreite; mit zwei Fingern lässt sich hineinzoomen (nicht kleiner als volle Breite). Keine Bildlaufleisten – gescrollt wird mit dem Finger. |
 | **Weiteres** | Drucken (Android-Druckdienst), Teilen, „Nur lesen“-Modus, „Zuletzt verwendet“, „Öffnen mit …“ aus anderen Apps |

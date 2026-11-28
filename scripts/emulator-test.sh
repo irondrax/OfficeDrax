@@ -164,6 +164,25 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
   fi
 done
 
+# Updater: neueste Version im (privaten) Repository finden und Download-Link auflösen.
+if [ -n "${UPDATE_TOKEN:-}" ]; then
+  adb shell am force-stop $PKG
+  adb logcat -c
+  adb shell am start -W -n $PKG/.MainActivity --es $PKG.TEST_UPDATE_TOKEN "$UPDATE_TOKEN" >/dev/null
+  upd=""
+  for i in $(seq 1 20); do
+    sleep 2
+    upd=$(adb logcat -d -s OfficeDraxTest:* | grep "OFFICEDRAX_UPDATE" | tail -1)
+    [ -n "$upd" ] && break
+  done
+  echo "CHECK updater: ${upd#*OFFICEDRAX_UPDATE }"
+  if ! echo "$upd" | grep -qE "result=(UpToDate|Available) .*latest=[0-9]+ .*download=30[27]"; then
+    echo "Updater findet keine Version oder keinen Download"; status=1
+  fi
+else
+  echo "HINWEIS: kein Token für die Updater-Prüfung"
+fi
+
 # Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/null

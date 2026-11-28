@@ -104,6 +104,38 @@
 
     <string name="about_text">OfficeDrax %1$s\n\nBearbeiten und Anzeigen von DOCX, XLSX und PPTX (sowie DOC, ODT, RTF, TXT, XLS, ODS, CSV, PPT, ODP) – komplett offline auf dem Gerät.\n\nDie Bearbeitung basiert auf den quelloffenen ONLYOFFICE-Editoren (sdkjs und web-apps, © Ascensio System SIA, AGPL-3.0) in der serverlosen Fassung des Projekts ranuts/document (AGPL-3.0) mit dem WebAssembly-Konverter x2t (cryptpad/onlyoffice-x2t-wasm). ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein offizielles ONLYOFFICE-Produkt.\n\nOfficeDrax steht ebenfalls unter der AGPL-3.0. Quellcode: github.com/irondrax/irondrax.github.io (Ordner OfficeDrax).</string>
     <string name="pages_view_only">Pages-Datei – nur Ansicht. Mit „Speichern“ als Word oder PDF sichern.</string>
+    <!-- Updates -->
+    <string name="menu_updates">Updates</string>
+    <string name="update_title">Updates</string>
+    <string name="update_current">Installiert: Version %1$s</string>
+    <string name="update_checking">Suche nach neuer Version …</string>
+    <string name="update_check_now">Jetzt prüfen</string>
+    <string name="update_available">Neue Version %1$s verfügbar (%2$s)</string>
+    <string name="update_install">Herunterladen und installieren</string>
+    <string name="update_install_now">Installieren</string>
+    <string name="update_up_to_date">OfficeDrax ist aktuell (geprüft um %1$s).</string>
+    <string name="update_downloading">Lade Version %1$s …</string>
+    <string name="update_ready">Version %1$s ist geladen. Bestätige die Installation im nächsten Fenster.</string>
+    <string name="update_download_failed">Laden fehlgeschlagen: %1$s</string>
+    <string name="update_auto">Beim Start automatisch prüfen</string>
+    <string name="update_token_title">GitHub-Zugang</string>
+    <string name="update_token_hint">Das Repository ist privat. Lege auf GitHub ein „Fine-grained token“ an: nur dieses Repository, Berechtigung „Contents: Read-only“. Das Token wird verschlüsselt nur auf diesem Gerät gespeichert.</string>
+    <string name="update_token_field">Zugangstoken (github_pat_…)</string>
+    <string name="update_token_save">Speichern &amp; prüfen</string>
+    <string name="update_token_create">Token erstellen</string>
+    <string name="update_token_needed">Token erforderlich</string>
+    <string name="update_need_permission">Erlaube OfficeDrax einmalig „Unbekannte Apps installieren“, dann geht es weiter.</string>
+    <string name="update_snack">OfficeDrax %1$s ist verfügbar</string>
+    <string name="update_snack_show">Anzeigen</string>
+    <string name="update_err_need_token">Kein Zugriff auf das Repository – bitte ein Zugangstoken eintragen.</string>
+    <string name="update_err_token_invalid">Das Zugangstoken ist ungültig oder abgelaufen.</string>
+    <string name="update_err_token_rights">Das Token hat keinen Lesezugriff auf dieses Repository (Contents: Read-only).</string>
+    <string name="update_err_rate">GitHub hat zu viele Anfragen gemeldet. Später erneut versuchen oder ein Token eintragen.</string>
+    <string name="update_err_http">GitHub antwortet mit Fehler %1$d.</string>
+    <string name="update_err_network">Keine Verbindung zu GitHub (%1$s).</string>
+    <string name="update_err_corrupt">Die geladene Datei ist keine gültige OfficeDrax-App.</string>
+    <string name="update_err_not_newer">Die geladene Version ist nicht neuer als die installierte.</string>
+    <string name="update_err_signature">Die neue Version ist anders signiert und kann nicht über die installierte installiert werden.</string>
     <!-- Unterschriften (PDF) -->
     <string name="action_signature">Unterschrift einfügen</string>
     <string name="signature_title">Unterschrift einfügen</string>

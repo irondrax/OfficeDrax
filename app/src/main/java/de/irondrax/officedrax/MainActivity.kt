@@ -9,6 +9,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.view.LayoutInflater
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -45,9 +46,26 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** Öffnet beim Start direkt die Design-Auswahl (CI-Bildschirmfoto). */
         const val EXTRA_SHOW_DESIGN = "de.irondrax.officedrax.SHOW_DESIGN"
+
+        /** Nur für den CI-Test: Update-Prüfung mit diesem Token (wird nicht gespeichert). */
+        const val EXTRA_TEST_UPDATE_TOKEN = "de.irondrax.officedrax.TEST_UPDATE_TOKEN"
     }
 
     private lateinit var prefs: Prefs
+    private val updater by lazy { Updater(this) }
+    private var pendingApk: java.io.File? = null
+
+    /** Rückkehr aus „Unbekannte Apps installieren“: jetzt installieren, falls erlaubt. */
+    private val installPermission =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            val apk = pendingApk ?: return@registerForActivityResult
+            pendingApk = null
+            if (updater.canInstall()) {
+                runCatching { startActivity(updater.installIntent(apk)) }
+            } else {
+                snack(getString(R.string.update_need_permission))
+            }
+        }
     private lateinit var recents: RecentStore
     private lateinit var adapter: RecentAdapter
     private lateinit var emptyText: TextView
@@ -88,6 +106,7 @@ class MainActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.action_default_apps -> showDefaultApps()
                 R.id.action_settings -> showSettings()
+                R.id.action_updates -> showUpdates()
                 R.id.action_about -> showAbout()
                 R.id.action_clear_recent -> {
                     recents.clear()
@@ -125,6 +144,7 @@ class MainActivity : AppCompatActivity() {
             prefs.defaultCardDismissed = true
             defaultCard.visibility = View.GONE
         }
+        if (savedInstanceState == null) autoCheckUpdates()
         if (savedInstanceState?.getBoolean("designOpen") == true || intent.getBooleanExtra(EXTRA_SHOW_DESIGN, false)) {
             toolbar.post { showSettings() }
         }
@@ -348,6 +368,49 @@ class MainActivity : AppCompatActivity() {
             reopenDesign = true
             recreate()
         }.show()
+    }
+
+    // ------------------------------------------------------------------ Updates
+
+    private fun showUpdates(known: Updater.Check? = null) {
+        UpdateSheet(this, updater, known) { apk ->
+            pendingApk = apk
+            snack(getString(R.string.update_need_permission))
+            installPermission.launch(updater.installPermissionIntent())
+        }.show()
+    }
+
+    /** Beim Start höchstens alle 12 Stunden still nachsehen; bei neuer Version ein Hinweis. */
+    private fun autoCheckUpdates() {
+        intent.getStringExtra(EXTRA_TEST_UPDATE_TOKEN)?.let { token ->
+            lifecycleScope.launch {
+                val r = updater.check(overrideToken = token)
+                val latest = when (r) {
+                    is Updater.Check.Available -> r.release
+                    is Updater.Check.UpToDate -> r.latest
+                    else -> null
+                }
+                val probe = latest?.let { updater.probeDownload(it, token) }
+                Log.i("OfficeDraxTest", "OFFICEDRAX_UPDATE result=${r.javaClass.simpleName} current=${updater.currentVersionCode} " +
+                    "latest=${latest?.versionCode} asset=${latest?.size} download=$probe ${(r as? Updater.Check.Failed)?.message ?: ""}")
+            }
+            return
+        }
+        if (!updater.autoCheck) return
+        if (System.currentTimeMillis() - updater.lastCheck < Updater.AUTO_INTERVAL_MS) return
+        lifecycleScope.launch {
+            val r = updater.check()
+            if (r is Updater.Check.Available && r.release.versionCode != updater.dismissedVersion && !isFinishing) {
+                Snackbar.make(findViewById(R.id.fabOpen), getString(R.string.update_snack, r.release.versionName), Snackbar.LENGTH_INDEFINITE)
+                    .setAction(R.string.update_snack_show) { showUpdates(r) }
+                    .addCallback(object : Snackbar.Callback() {
+                        override fun onDismissed(bar: Snackbar?, event: Int) {
+                            if (event == Snackbar.Callback.DISMISS_EVENT_SWIPE) updater.dismissedVersion = r.release.versionCode
+                        }
+                    })
+                    .show()
+            }
+        }
     }
 
     private fun showAbout() {
