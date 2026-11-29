@@ -197,6 +197,8 @@
     '#toolbar, #toolbar.layout-item { padding-left: 0 !important; padding-right: 0 !important; }',
     '.toolbar .box-controls, .toolbar .box-controls:before { border-radius: 0 !important; margin-left: 0 !important;',
     '  margin-right: 0 !important; }',
+    // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
+    '#viewport-vbox-layout > .layout-item.middle { padding-top: 0 !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
     HIDE_VIEW_IDS.map(function (id) { return '#' + id; }).join(', ') + ' { display: none !important; }',
     // Werkzeugleiste mit dem Finger seitlich verschieben statt „Mehr“-Menü.
@@ -923,6 +925,23 @@
       }, 600);
     }
 
+    /**
+     * Word (Seitenansicht): kein dunkler Streifen über der ersten Seite – ganz oben liegt die
+     * Seite direkt unter der Werkzeugleiste.
+     */
+    function hideTopGap() {
+      if (kind !== 'word' || readerOn()) return;
+      try {
+        var d = editor().WordControl.m_oDrawingDocument;
+        var page = d.m_arrPages && d.m_arrPages[0];
+        var v = scrollApis().v;
+        if (!page || !page.drawingPage || !v) return;
+        var y = v.scrollVCurrentY || 0;
+        var gap = page.drawingPage.top + y; // Abstand über der ersten Seite bei Bildlauf 0
+        if (gap > 0.5 && gap < 80 && y < gap - 0.5) v.scrollByY(gap - y);
+      } catch (e) {}
+    }
+
     function scrollBy(dx, dy) {
       if (dx && (atFit() || textFit)) dx = 0; // volle Breite / an Text angepasst: kein seitliches Verschieben
       boostPaint();
@@ -1072,10 +1091,32 @@
       textFitSince = Date.now();
       if (textFit) {
         fitMode = false;
+        // Stand die Ansicht am Dokumentanfang, bleibt sie dort (Zoomen verschiebt sonst nach unten)
+        var atTop = false;
+        try {
+          var v0 = scrollApis().v;
+          var p0 = editor().WordControl.m_oDrawingDocument.m_arrPages[0].drawingPage;
+          atTop = !!v0 && p0.top > -2;
+        } catch (e) {}
+        var toTop = function () {
+          if (!atTop) return;
+          try {
+            var v = scrollApis().v;
+            if (v && v.scrollVCurrentY) v.scrollByY(-v.scrollVCurrentY);
+          } catch (e) {}
+          hideTopGap();
+        };
         setZoom(z);
         alignText();
-        setTimeout(alignText, 60);
-        setTimeout(alignText, 250);
+        toTop();
+        setTimeout(function () {
+          alignText();
+          toTop();
+        }, 60);
+        setTimeout(function () {
+          alignText();
+          toTop();
+        }, 250);
       } else {
         fitWidth();
       }
@@ -1107,10 +1148,28 @@
           localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
         } catch (e2) {}
       });
+      // „Mobilansicht“ gleich dahinter (Text an die Bildschirmbreite umbrochen)
+      var m = document.createElement('div');
+      m.className = 'group small';
+      m.innerHTML =
+        '<span class="btn-slot text" id="slot-btn-officedrax-mobile" style="text-align:center;">' +
+        '<button type="button" class="btn btn-toolbar" style="display:flex;align-items:center;">' +
+        '<svg viewBox="0 0 20 20" width="20" height="20" style="margin-right:4px;fill:none;stroke:currentColor;stroke-width:1.3">' +
+        '<rect x="5.5" y="1.5" width="9" height="17" rx="1.8"/><path d="M8.5 15.5h3M7.8 5.5h4.4M7.8 8h4.4M7.8 10.5h3"/></svg>' +
+        '<span class="caption">Mobilansicht</span></button></span>';
+      g.parentNode.insertBefore(m, g.nextSibling);
+      m.querySelector('button').addEventListener('click', function (e) {
+        e.preventDefault();
+        window.__officedraxMobileView(!readerOn());
+        notifyMobileView();
+        updateTextFitButton();
+      });
       updateTextFitButton();
     }
 
     function updateTextFitButton() {
+      var mb = document.querySelector('#slot-btn-officedrax-mobile button');
+      if (mb) mb.classList.toggle('active', readerOn());
       var b = document.querySelector('#slot-btn-officedrax-textfit button');
       if (!b) return;
       b.classList.toggle('active', textFit);
@@ -1712,6 +1771,8 @@
         lastFit = fit;
         if (kind === 'word') {
           ensureTextFitButton();
+          updateTextFitButton();
+          if (!state && !fling) hideTopGap();
           if (textFit && readerOn()) {
             textFit = false;
             textFitWanted = true; // nach der Mobilansicht wieder an Text anpassen
@@ -1806,6 +1867,7 @@
       s.textFit = !!(tt && tt.textFit && tt.textFit());
       s.textFitZoom = tt && tt.textFitZoom ? tt.textFitZoom() : null;
       s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
+      s.mobileButton = !!document.getElementById('slot-btn-officedrax-mobile');
       s.pageInfo = pageInfo.shown ? pageInfo.current + '/' + pageInfo.count : null;
     }
     if (kind === 'pdf') {

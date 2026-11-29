@@ -14,22 +14,10 @@
         android:title="@string/action_redo"
         app:showAsAction="always" />
     <item
-        android:id="@+id/action_fullscreen"
-        android:icon="@drawable/ic_fullscreen"
-        android:title="@string/action_fullscreen"
-        app:showAsAction="always" />
-    <item
         android:id="@+id/action_save"
         android:icon="@drawable/ic_save"
         android:title="@string/action_save"
-        app:showAsAction="always" />
-    <item
-        android:id="@+id/action_mobile_view"
-        android:checkable="true"
-        android:icon="@drawable/ic_mobile_view"
-        android:title="@string/action_mobile_view"
-        android:visible="false"
-        app:showAsAction="always" />
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_signature"
         android:icon="@drawable/ic_signature"
@@ -40,7 +28,7 @@
         android:id="@+id/action_export_pdf"
         android:icon="@drawable/ic_pdf"
         android:title="@string/action_export_pdf"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_save_as"
         android:title="@string/action_save_as"

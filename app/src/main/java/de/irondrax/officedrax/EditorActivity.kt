@@ -24,6 +24,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -40,6 +41,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebSettingsCompat
@@ -238,7 +240,7 @@ class EditorActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = if (fullscreen) setFullscreen(false) else attemptClose()
         })
-        findViewById<View>(R.id.fullscreenExit).setOnClickListener { setFullscreen(false) }
+        findViewById<View>(R.id.fullscreenToggle).setOnClickListener { setFullscreen(!fullscreen) }
 
         setupWebView()
         if (!openFromIntent(intent)) {
@@ -863,12 +865,8 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
-            R.id.action_fullscreen -> setFullscreen(!fullscreen)
             R.id.action_undo -> if (opened) sendCommand(JSONObject().put("cmd", "undo"))
             R.id.action_redo -> if (opened) sendCommand(JSONObject().put("cmd", "redo"))
-            R.id.action_mobile_view -> if (opened) {
-                sendCommand(JSONObject().put("cmd", "mobileview").put("value", !mobileView))
-            }
             R.id.action_read_mode -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "readonly").put("value", !readOnly))
             }
@@ -876,8 +874,9 @@ class EditorActivity : AppCompatActivity() {
     }
 
     /**
-     * Vollbild: Titelleiste und Systemleisten ausblenden. Wischen vom Rand zeigt die Systemleisten
-     * kurz an; „Zurück“ oder die kleine Taste unten links beenden das Vollbild.
+     * Vollbild: Titelleiste und Systemleisten ausblenden. Ein- und ausgeschaltet wird mit der kleinen
+     * Taste unten links; „Zurück“ beendet das Vollbild ebenfalls. Wischen vom Rand zeigt die
+     * Systemleisten kurz an.
      */
     private fun setFullscreen(on: Boolean) {
         fullscreen = on
@@ -889,7 +888,10 @@ class EditorActivity : AppCompatActivity() {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
         appBar.visibility = if (on) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.fullscreenExit).visibility = if (on) View.VISIBLE else View.GONE
+        findViewById<ImageButton>(R.id.fullscreenToggle).apply {
+            setImageResource(if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
+            contentDescription = getString(if (on) R.string.action_fullscreen_exit else R.string.action_fullscreen)
+        }
         ViewCompat.requestApplyInsets(findViewById(R.id.root))
     }
 
@@ -898,6 +900,10 @@ class EditorActivity : AppCompatActivity() {
         Design.paintBar(appBar, color)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         findViewById<ImageView>(R.id.loadingIcon).setImageResource(kind.icon)
+        // Tabellen: unten liegen die Blattregister – die Vollbild-Taste darüber setzen
+        findViewById<View>(R.id.fullscreenToggle).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = ((if (kind == DocKind.CELL) 64 else 12) * resources.displayMetrics.density).toInt()
+        }
         overlay.setBackgroundColor(ContextCompat.getColor(this, R.color.editor_canvas))
     }
 
@@ -917,13 +923,6 @@ class EditorActivity : AppCompatActivity() {
         menu.findItem(R.id.action_read_mode)?.isChecked = readOnly
         menu.findItem(R.id.action_read_mode)?.isVisible = !viewOnly
         val isPdf = kind == DocKind.PDF
-        menu.findItem(R.id.action_mobile_view)?.apply {
-            isVisible = kind == DocKind.WORD
-            isChecked = mobileView
-            isEnabled = opened
-            title = getString(if (mobileView) R.string.action_desktop_view else R.string.action_mobile_view)
-            icon?.alpha = if (mobileView) 255 else 150
-        }
         // Rückgängig/Wiederholen: ausgegraut, wenn nichts zurückzunehmen ist
         val editable = opened && !readOnly && !viewOnly
         for ((itemId, can) in listOf(R.id.action_undo to canUndo, R.id.action_redo to canRedo)) {

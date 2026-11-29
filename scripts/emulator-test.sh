@@ -143,6 +143,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ fehlt ($TAG)"; status=1; fi
+    if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'mobileButton\\":true'; then echo "Knopf „Mobilansicht“ im Reiter Ansicht fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && [ -z "$DESIGN" ] && [ "$MODE" != pages ]; then
       pi=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"pageInfo\\":\\"\([0-9]*\/[0-9]*\)\\".*/\1/p' | head -1)
       echo "CHECK $TAG seitenanzeige=${pi:-keine}"

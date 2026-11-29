@@ -99,15 +99,13 @@
     <string name="settings_section_app">App</string>
     <string name="settings_design">Design</string>
     <string name="settings_mobile_view">Word in Mobilansicht öffnen</string>
-    <string name="settings_mobile_view_hint">Text wird an die Bildschirmbreite umbrochen – nur die Anzeige, das Dokument bleibt unverändert. Im Editor jederzeit über das Handy-Symbol umschaltbar.</string>
+    <string name="settings_mobile_view_hint">Text wird an die Bildschirmbreite umbrochen – nur die Anzeige, das Dokument bleibt unverändert. Im Editor jederzeit im Reiter Ansicht umschaltbar.</string>
     <string name="settings_clear_recents">„Zuletzt verwendet“ leeren</string>
     <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
-    <string name="action_mobile_view">Mobilansicht</string>
     <string name="action_fullscreen">Vollbild</string>
     <string name="action_undo">Rückgängig</string>
     <string name="action_redo">Wiederholen</string>
     <string name="action_fullscreen_exit">Vollbild beenden</string>
-    <string name="action_desktop_view">Seitenansicht</string>
     <string name="design_texture">Struktur des Hintergrunds</string>
     <string name="texture_none">Keine</string>
     <string name="texture_paper">Papier</string>

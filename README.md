@@ -29,8 +29,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 ### Für den Touchscreen gemacht
 - **Mobilansicht für Word:** Der Text wird an die Bildschirmbreite umbrochen und gut lesbar
   dargestellt – zwei Finger ändern die Schriftgröße. Das ist nur eine Ansicht: Seitengröße, Ränder
-  und Layout der Datei bleiben unverändert. Umschalten über das Handy-Symbol im Editor oder als
-  Voreinstellung in den Einstellungen
+  und Layout der Datei bleiben unverändert. Umschalten im Reiter Ansicht oder als Voreinstellung
+  in den Einstellungen
 - Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
 - **An Text anpassen** (Word, standardmäßig an; Schalter im Reiter Ansicht): zoomt so weit, dass die
   Textspalte ohne die leeren Seitenränder die Bildschirmbreite füllt – wird der Schalter
@@ -38,9 +38,10 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
-- Schmale Titelleiste im Editor mit **Rückgängig/Wiederholen** – die Werkzeugleiste darunter nutzt
-  die volle Breite; mit dem **Vollbild-Schalter**
-  verschwinden Titel- und Systemleisten ganz („Zurück“ oder die kleine Taste unten links beendet es)
+- Schmale Titelleiste im Editor mit **Rückgängig/Wiederholen** (Speichern, PDF, Teilen … im Menü ⋮) –
+  die Werkzeugleiste darunter nutzt die volle Breite
+- **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz
+  (dieselbe Taste oder „Zurück“ beendet es)
 - **Seitenanzeige** in Word: kleine, halbtransparente Pille unten rechts („3 / 12“)
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
