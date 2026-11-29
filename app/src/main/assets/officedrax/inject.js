@@ -1013,12 +1013,18 @@
     // Zoomt so weit, dass die Textspalte (Seitenbreite minus linker und rechter Rand) die
     // Bildschirmbreite füllt. Die ungenutzten Ränder liegen dann außerhalb des Bildes; seitlich
     // verschieben ist gesperrt. Gespeichert wird nichts im Dokument – nur die Ansicht ändert sich.
-    var TEXT_FIT_KEY = 'officedrax-textfit';
+    // Standardmäßig an. Gemerkt wird nur, was mit dem Knopf gewählt wurde (neuer Schlüssel, damit
+    // ältere, automatisch gespeicherte „aus“-Werte nicht mehr gelten).
+    var TEXT_FIT_KEY = 'officedrax-textfit-v2';
     var textFit = false;
+    var textFitSince = 0;
+    // beim Öffnen einmal anwenden; eigenes Zoomen (Geste, Zoom-Knöpfe) bricht das ab
     var textFitWanted = false;
     try {
-      textFitWanted = kind === 'word' && localStorage.getItem(TEXT_FIT_KEY) === '1';
-    } catch (e) {}
+      textFitWanted = kind === 'word' && localStorage.getItem(TEXT_FIT_KEY) !== '0';
+    } catch (e) {
+      textFitWanted = kind === 'word';
+    }
 
     function sectionMargins() {
       try {
@@ -1062,10 +1068,8 @@
       var z = on ? textFitZoom() : null;
       if (on && !z) return false;
       textFit = !!on;
-      textFitWanted = textFit;
-      try {
-        localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
-      } catch (e) {}
+      textFitWanted = false;
+      textFitSince = Date.now();
       if (textFit) {
         fitMode = false;
         setZoom(z);
@@ -1099,6 +1103,9 @@
       g.querySelector('button').addEventListener('click', function (e) {
         e.preventDefault();
         setTextFit(!textFit);
+        try {
+          localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
+        } catch (e2) {}
       });
       updateTextFitButton();
     }
@@ -1403,6 +1410,9 @@
         textFit = false; // eigener Zoom per Geste beendet „An Text anpassen“
         updateTextFitButton();
       }
+      if (textFitWanted) {
+        textFitWanted = false; // nicht mehr nachträglich einschalten
+      }
       if (Math.abs(target - p.zoom) < 0.5) {
         removeSnapshot();
         return;
@@ -1704,6 +1714,7 @@
           ensureTextFitButton();
           if (textFit && readerOn()) {
             textFit = false;
+            textFitWanted = true; // nach der Mobilansicht wieder an Text anpassen
             updateTextFitButton();
           }
           // gemerkte Ansicht beim Öffnen wiederherstellen
@@ -1711,13 +1722,13 @@
           if (textFit) {
             var tz = textFitZoom();
             if (widthChanged && tz) setTextFit(true);
-            else if (tz && Math.abs(z - tz) > 0.5) {
+            else if (tz && Math.abs(z - tz) > 0.5 && Date.now() - textFitSince < 3000) {
+              // kurz nach dem Einschalten: das Öffnen hat noch auf volle Breite gezoomt
+              setTextFit(true);
+            } else if (tz && Math.abs(z - tz) > 0.5) {
               // Zoom über die Knöpfe des Editors geändert
               textFit = false;
               textFitWanted = false;
-              try {
-                localStorage.setItem(TEXT_FIT_KEY, '0');
-              } catch (e) {}
               updateTextFitButton();
             } else if (!state && !fling) {
               alignText();
@@ -1763,6 +1774,9 @@
         return textFit;
       },
       textFitZoom: textFitZoom,
+      textFitWanted: function () {
+        return textFitWanted;
+      },
       toolActive: toolActive,
     };
   }
@@ -1790,6 +1804,7 @@
       s.mobileView = readerOn();
       var tt = window.__officedraxTouch;
       s.textFit = !!(tt && tt.textFit && tt.textFit());
+      s.textFitZoom = tt && tt.textFitZoom ? tt.textFitZoom() : null;
       s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
       s.pageInfo = pageInfo.shown ? pageInfo.current + '/' + pageInfo.count : null;
     }

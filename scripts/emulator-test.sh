@@ -118,16 +118,26 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if echo "$log" | grep "state-after" | grep -q '\\"statusZoom\\":true'; then echo "Untere Leiste sichtbar ($TAG)"; status=1; fi
     if [ "$KIND" != CELL ]; then
       # Word/PowerPoint: keine Bildlaufleiste, beim Öffnen exakt volle Breite, Seite bündig links.
+      # Word (Seitenansicht): standardmäßig „An Text anpassen“ – Textspalte füllt die Breite.
       sb=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"scrollbar\\":\([0-9]*\).*/\1/p' | head -1)
       z=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"zoom\\":\([0-9.]*\).*/\1/p' | head -1)
       fz=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"fitZoom\\":\([0-9.]*\).*/\1/p' | head -1)
       pl=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"pageLeft\\":\(-\{0,1\}[0-9.]*\).*/\1/p' | head -1)
+      textfit=0
+      if [ "$KIND" = WORD ] && [ -z "$DESIGN" ]; then
+        textfit=1
+        tfz=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"textFitZoom\\":\([0-9.]*\).*/\1/p' | head -1)
+        echo "CHECK $TAG an-text-anpassen=$(echo "$log" | grep "state-before" | grep -o 'textFit\\":[a-z]*' | head -1) textFitZoom=${tfz:-?}"
+        if ! echo "$log" | grep "state-before" | grep -q 'textFit\\":true'; then echo "„An Text anpassen“ nicht aktiv ($TAG)"; status=1; fi
+        fz=$tfz
+      fi
       echo "CHECK $TAG scrollbar=${sb:-?} zoom=${z:-?} fit=${fz:-?} pageLeft=${pl:-?}"
       if [ "${sb:-1}" != 0 ]; then echo "Bildlaufleiste sichtbar ($TAG)"; status=1; fi
       if [ -z "$z" ] || [ -z "$fz" ] || ! awk "BEGIN{d=$z-$fz; if (d<0) d=-d; exit !(d < 0.5)}"; then echo "Nicht auf voller Breite geöffnet ($TAG)"; status=1; fi
-      if [ -z "$pl" ] || ! awk "BEGIN{d=$pl; if (d<0) d=-d; exit !(d < 2)}"; then echo "Seite nicht bündig ($TAG)"; status=1; fi
+      if [ "$textfit" = 0 ] && { [ -z "$pl" ] || ! awk "BEGIN{d=$pl; if (d<0) d=-d; exit !(d < 2)}"; }; then echo "Seite nicht bündig ($TAG)"; status=1; fi
       pl2=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"pageLeft\\":\(-\{0,1\}[0-9.]*\).*/\1/p' | head -1)
       echo "CHECK $TAG pageLeft nach schraegem Wischen=${pl2:-?}"
+      [ "$textfit" = 1 ] && pl2=$(awk "BEGIN{print ${pl2:-999} - ${pl:-0}}")
       if [ -z "$pl2" ] || ! awk "BEGIN{d=$pl2; if (d<0) d=-d; exit !(d < 2)}"; then echo "Seite seitlich verschoben ($TAG)"; status=1; fi
     fi
     if [ "$KIND" = CELL ] && ! echo "$log" | grep "state-after" | grep -q '\\"sheetTabs\\":true'; then echo "Blattregister fehlen ($TAG)"; status=1; fi

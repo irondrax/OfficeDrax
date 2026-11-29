@@ -32,8 +32,9 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   und Layout der Datei bleiben unverändert. Umschalten über das Handy-Symbol im Editor oder als
   Voreinstellung in den Einstellungen
 - Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
-- **An Text anpassen** (Word, Reiter Ansicht): zoomt so weit, dass die Textspalte ohne die leeren
-  Seitenränder die Bildschirmbreite füllt – die Auswahl wird gemerkt
+- **An Text anpassen** (Word, standardmäßig an; Schalter im Reiter Ansicht): zoomt so weit, dass die
+  Textspalte ohne die leeren Seitenränder die Bildschirmbreite füllt – wird der Schalter
+  ausgeschaltet, merkt sich die App das
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
