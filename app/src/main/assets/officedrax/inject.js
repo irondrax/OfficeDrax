@@ -176,8 +176,9 @@
   // ---------------------------------------------------------------- OnlyOffice-Oberfläche
 
   // Knöpfe, die es in der App-Leiste bzw. im Kontextmenü (lange drücken) gibt.
+  // Rückgängig/Wiederholen sitzen in der Titelleiste der App.
   var HIDE_IDS = ['slot-btn-save', 'slot-btn-print', 'slot-btn-copy', 'slot-btn-paste', 'slot-btn-cut', 'slot-btn-copystyle',
-    'slot-btn-hand-tool', 'slot-btn-select-tool'];
+    'slot-btn-hand-tool', 'slot-btn-select-tool', 'slot-btn-undo', 'slot-btn-redo'];
   // Schalter im Reiter „Ansicht“, die auf dem Handy nichts bringen oder die Oberfläche zerlegen würden.
   var HIDE_VIEW_IDS = [
     'slot-btn-interface-theme', 'slot-btn-dark-document', 'slot-chk-toolbar', 'slot-chk-rulers', 'slot-chk-statusbar',
@@ -189,7 +190,13 @@
   var CSS = [
     '#left-menu { display: none !important; }',
     '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
-    '#slot-btn-select-all, #slot-btn-selectall, #slot-btn-hand-tool, #slot-btn-select-tool { display: none !important; }',
+    '#slot-btn-select-all, #slot-btn-selectall, #slot-btn-hand-tool, #slot-btn-select-tool,',
+    '#slot-btn-undo, #slot-btn-redo { display: none !important; }',
+    // Werkzeugleiste immer auf voller Breite und ohne abgerundete „Karte“ (moderne Themes wie
+    // Nacht rücken sie sonst ein – dann ist sie links und rechts abgeschnitten).
+    '#toolbar, #toolbar.layout-item { padding-left: 0 !important; padding-right: 0 !important; }',
+    '.toolbar .box-controls, .toolbar .box-controls:before { border-radius: 0 !important; margin-left: 0 !important;',
+    '  margin-right: 0 !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
     HIDE_VIEW_IDS.map(function (id) { return '#' + id; }).join(', ') + ' { display: none !important; }',
     // Werkzeugleiste mit dem Finger seitlich verschieben statt „Mehr“-Menü.
@@ -360,9 +367,48 @@
     installTouch();
     installTypingContext();
     if (kind === 'word') installPageInfo();
+    installHistory();
     window.__officedraxState = vendorState;
     if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
   }
+
+  /** Rückgängig/Wiederholen aus der Titelleiste der App; deren Zustand wird an die App gemeldet. */
+  function installHistory() {
+    window.__officedraxHistory = function (dir) {
+      var a = window.Asc && Asc.editor;
+      if (!a) return;
+      try {
+        if (dir === 'redo') {
+          if (typeof a.asc_Redo === 'function') a.asc_Redo();
+          else a.Redo();
+        } else if (typeof a.asc_Undo === 'function') a.asc_Undo();
+        else a.Undo();
+      } catch (e) {}
+      setTimeout(report, 60);
+    };
+    var last = '';
+    function report() {
+      var a = window.Asc && Asc.editor;
+      if (!a || !a.isDocumentLoadComplete) return;
+      var u = false;
+      var r = false;
+      try {
+        u = !!a.asc_getCanUndo();
+        r = !!a.asc_getCanRedo();
+      } catch (e) {}
+      var key = u + ',' + r;
+      if (key === last) return;
+      last = key;
+      historyState.undo = u;
+      historyState.redo = r;
+      try {
+        var n = window.top.OfficeDraxNative;
+        if (n) n.onEvent('history', JSON.stringify({ undo: u, redo: r }));
+      } catch (e) {}
+    }
+    setInterval(report, 350);
+  }
+  var historyState = { undo: false, redo: false };
 
   /**
    * Word: Seitenanzeige „3 / 12“ unten rechts als kleine, halbtransparente Pille. Sie fängt keine
@@ -1735,6 +1781,11 @@
       return !!(el && el.offsetWidth > 0 && el.offsetHeight > 0);
     };
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
+    s.history = historyState.undo + ',' + historyState.redo;
+    s.undoInToolbar = visible('#slot-btn-undo');
+    try {
+      s.toolbarPad = getComputedStyle(document.getElementById('toolbar')).paddingLeft;
+    } catch (e) {}
     if (kind === 'word') {
       s.mobileView = readerOn();
       var tt = window.__officedraxTouch;

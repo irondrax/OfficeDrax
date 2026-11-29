@@ -138,6 +138,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
       echo "CHECK $TAG seitenanzeige=${pi:-keine}"
       if [ -z "$pi" ]; then echo "Seitenanzeige fehlt ($TAG)"; status=1; fi
     fi
+    # Rückgängig/Wiederholen sitzen in der Titelleiste der App, nicht mehr in der Werkzeugleiste
+    if echo "$log" | grep "state-after" | grep -q 'undoInToolbar\\":true'; then echo "Rückgängig noch in der Werkzeugleiste ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
@@ -167,6 +169,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     hdr=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"header\\":\\"\([^\\]*\)\\".*/\1/p' | head -1)
     echo "CHECK $TAG header=${hdr:-?}"
     if [ -z "$hdr" ] || ! echo "$hdr" | grep -q "43, 87, 154"; then echo "Kopfzeile nicht in Word-Blau ($TAG)"; status=1; fi
+    # Werkzeugleiste auf voller Breite (moderne Themes rücken sie sonst ein)
+    if ! echo "$log" | grep "state-after" | grep -q 'toolbarPad\\":\\"0px'; then echo "Werkzeugleiste eingerückt ($TAG)"; status=1; fi
     # In der Mobilansicht gibt es keine Seiten – keine Seitenanzeige
     if ! echo "$log" | grep "state-after" | grep -q 'pageInfo\\":null'; then echo "Seitenanzeige in der Mobilansicht sichtbar ($TAG)"; status=1; fi
     # Mobilansicht (Word): Text an die Bildschirmbreite umbrochen

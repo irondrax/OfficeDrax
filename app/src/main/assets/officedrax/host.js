@@ -222,6 +222,13 @@
             emit('mobileview', { on: !!on });
           } catch (e) {}
           break;
+        case 'undo':
+        case 'redo':
+          try {
+            var hw = vendorWindow();
+            if (hw && hw.__officedraxHistory) hw.__officedraxHistory(c.cmd);
+          } catch (e) {}
+          break;
         case 'repaint':
           try {
             var vw = vendorWindow();

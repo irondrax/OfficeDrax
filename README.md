@@ -37,7 +37,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
-- Schmale Titelleiste im Editor – mehr Platz für das Dokument; mit dem **Vollbild-Schalter**
+- Schmale Titelleiste im Editor mit **Rückgängig/Wiederholen** – die Werkzeugleiste darunter nutzt
+  die volle Breite; mit dem **Vollbild-Schalter**
   verschwinden Titel- und Systemleisten ganz („Zurück“ oder die kleine Taste unten links beendet es)
 - **Seitenanzeige** in Word: kleine, halbtransparente Pille unten rechts („3 / 12“)
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß

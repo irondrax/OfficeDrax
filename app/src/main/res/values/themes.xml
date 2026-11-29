@@ -33,5 +33,13 @@
         <item name="colorOnSurface">#FFFFFF</item>
         <item name="colorOnSurfaceVariant">#FFFFFF</item>
         <item name="colorControlNormal">#FFFFFF</item>
+        <!-- schmalere Symbolknöpfe: mehr Platz für den Titel -->
+        <item name="actionButtonStyle">@style/Widget.OfficeDrax.ActionButton</item>
+    </style>
+
+    <style name="Widget.OfficeDrax.ActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:minWidth">40dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
     </style>
 </resources>

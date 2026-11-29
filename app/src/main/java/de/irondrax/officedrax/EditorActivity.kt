@@ -126,6 +126,8 @@ class EditorActivity : AppCompatActivity() {
     /** Word: Mobilansicht an (Lesemodus der Engine, das Dokument bleibt unverändert). */
     private var mobileView = false
     private var fullscreen = false
+    private var canUndo = false
+    private var canRedo = false
     private var viewFormat = "docx"
     private var busy = false
     private var closeAfterSave = false
@@ -606,6 +608,11 @@ class EditorActivity : AppCompatActivity() {
                 mobileView = data.optBoolean("on")
                 updateUi()
             }
+            "history" -> {
+                canUndo = data.optBoolean("undo")
+                canRedo = data.optBoolean("redo")
+                updateUi()
+            }
             "converted" -> {
                 viewFormat = data.optString("format", "docx")
                 if (autotest != null) Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST converted $viewFormat")
@@ -857,6 +864,8 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
             R.id.action_fullscreen -> setFullscreen(!fullscreen)
+            R.id.action_undo -> if (opened) sendCommand(JSONObject().put("cmd", "undo"))
+            R.id.action_redo -> if (opened) sendCommand(JSONObject().put("cmd", "redo"))
             R.id.action_mobile_view -> if (opened) {
                 sendCommand(JSONObject().put("cmd", "mobileview").put("value", !mobileView))
             }
@@ -914,6 +923,15 @@ class EditorActivity : AppCompatActivity() {
             isEnabled = opened
             title = getString(if (mobileView) R.string.action_desktop_view else R.string.action_mobile_view)
             icon?.alpha = if (mobileView) 255 else 150
+        }
+        // Rückgängig/Wiederholen: ausgegraut, wenn nichts zurückzunehmen ist
+        val editable = opened && !readOnly && !viewOnly
+        for ((itemId, can) in listOf(R.id.action_undo to canUndo, R.id.action_redo to canRedo)) {
+            menu.findItem(itemId)?.apply {
+                isVisible = !viewOnly
+                isEnabled = editable && can && !busy
+                icon?.mutate()?.alpha = if (isEnabled) 255 else 90
+            }
         }
         menu.findItem(R.id.action_signature)?.isVisible = isPdf
         // Bei PDFs ist „Speichern“ schon PDF – die PDF-Export-Einträge wären doppelt.
