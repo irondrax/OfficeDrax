@@ -74,8 +74,11 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System; dazu dezente Strukturen
   für den Hintergrund der Startseite (Papier, Leinen, Punktraster, Diagonal, Wellen, Millimeter) –
   die Dokumentseiten bleiben immer weiß und originalgetreu
-- **Updates in der App:** Einstellungen › Updates sucht hier nach neuen Versionen, lädt sie und prüft vor der
-  Installation Paket, Version und Signatur; auf Wunsch automatisch beim Start
+- **Updates in der App:** Einstellungen › Updates sucht hier nach neuen Versionen und lädt nur die
+  **Änderungen** (Delta-Update, meist wenige MB statt gut 220 MB): Der Patch wird mit der
+  installierten App Byte für Byte zur neuen APK zusammengesetzt und per SHA-256, Paketname, Version
+  und Signatur geprüft; klappt das nicht, wird die ganze APK geladen. Auf Wunsch automatische Prüfung
+  beim Start
 - „Zuletzt verwendet“ mit Filter, „Nur lesen“-Modus, Teilen
 
 ## Installation
@@ -83,7 +86,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 1. **[OfficeDrax.apk](https://github.com/irondrax/OfficeDrax/releases/latest/download/OfficeDrax.apk)**
    auf dem Handy herunterladen und öffnen.
 2. Android fragt einmalig, ob der Browser bzw. Dateimanager „unbekannte Apps installieren“ darf – erlauben.
-3. Spätere Versionen kommen bequem über **Einstellungen (Zahnrad) › Updates** in der App.
+3. Spätere Versionen kommen bequem über **Einstellungen (Zahnrad) › Updates** in der App – dabei
+   werden nur die Änderungen geladen.
 
 Voraussetzung: Android 8.0 oder neuer. Die App ist recht groß (gut 200 MB), weil die komplette
 Editor-Engine samt Schriften enthalten ist – dafür funktioniert alles ohne Internet.

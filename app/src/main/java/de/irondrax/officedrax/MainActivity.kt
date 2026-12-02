@@ -54,6 +54,8 @@ class MainActivity : AppCompatActivity() {
 
         /** Nur für den CI-Test: Update-Prüfung mit diesem Token (wird nicht gespeichert). */
         const val EXTRA_TEST_UPDATE_TOKEN = "de.irondrax.officedrax.TEST_UPDATE_TOKEN"
+        /** CI: Delta-Update aus getExternalFilesDir()/delta-test.odpatch anwenden und Ergebnis loggen. */
+        const val EXTRA_TEST_DELTA = "de.irondrax.officedrax.TEST_DELTA"
     }
 
     private lateinit var prefs: Prefs
@@ -445,6 +447,16 @@ class MainActivity : AppCompatActivity() {
 
     /** Beim Start höchstens alle 12 Stunden still nachsehen; bei neuer Version ein Hinweis. */
     private fun autoCheckUpdates() {
+        if (intent.getBooleanExtra(EXTRA_TEST_DELTA, false)) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val patch = java.io.File(getExternalFilesDir(null), "delta-test.odpatch")
+                val out = java.io.File(cacheDir, "delta-test.apk")
+                val r = runCatching { updater.applyPatch(patch, out, requireFrom = null) { _, _ -> } }
+                out.delete()
+                Log.i("OfficeDraxTest", "OFFICEDRAX_DELTA " + r.fold({ "ok sha=$it" }, { "fail $it" }))
+            }
+            return
+        }
         intent.getStringExtra(EXTRA_TEST_UPDATE_TOKEN)?.let { token ->
             lifecycleScope.launch {
                 val r = updater.check(overrideToken = token)

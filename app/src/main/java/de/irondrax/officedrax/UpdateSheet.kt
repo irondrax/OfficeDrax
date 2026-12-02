@@ -240,11 +240,20 @@ class UpdateSheet(
         when (result) {
             is Updater.Check.Available -> {
                 release = result.release
-                status.text = activity.getString(
-                    R.string.update_available,
-                    result.release.versionName,
-                    Formatter.formatShortFileSize(activity, result.release.size),
-                )
+                status.text = if (result.release.patchUrl != null) {
+                    activity.getString(
+                        R.string.update_available_delta,
+                        result.release.versionName,
+                        Formatter.formatShortFileSize(activity, result.release.patchSize),
+                        Formatter.formatShortFileSize(activity, result.release.size),
+                    )
+                } else {
+                    activity.getString(
+                        R.string.update_available,
+                        result.release.versionName,
+                        Formatter.formatShortFileSize(activity, result.release.size),
+                    )
+                }
                 val text = result.release.notes.trim()
                 notes.text = text
                 notes.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE

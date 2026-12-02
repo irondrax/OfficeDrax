@@ -15,8 +15,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
@@ -25,6 +30,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import java.util.zip.GZIPInputStream
 
 /**
  * Sucht im GitHub-Repository nach neuen OfficeDrax-Versionen (Releases „v1.0.N“), lädt die APK
@@ -41,7 +47,13 @@ class Updater(private val context: Context) {
         val apiAssetUrl: String,
         val size: Long,
         val pageUrl: String,
-    )
+        /** Delta-Update von der installierten Version (nur die Änderungen), falls vorhanden. */
+        val patchUrl: String? = null,
+        val patchSize: Long = 0,
+    ) {
+        /** So viel wird tatsächlich geladen. */
+        val downloadSize: Long get() = if (patchUrl != null) patchSize else size
+    }
 
     sealed class Check {
         data class Available(val release: Release) : Check()
@@ -181,6 +193,7 @@ class Updater(private val context: Context) {
             val m = TAG.matchEntire(tag) ?: continue
             val code = m.groupValues[2].toIntOrNull() ?: continue
             val asset = apk(r.optJSONArray("assets")) ?: continue
+            val patch = patch(r.optJSONArray("assets"))
             if (best == null || code > best.versionCode) {
                 best = Release(
                     versionCode = code,
@@ -190,6 +203,8 @@ class Updater(private val context: Context) {
                     apiAssetUrl = asset.optString("url"),
                     size = asset.optLong("size"),
                     pageUrl = r.optString("html_url"),
+                    patchUrl = patch?.optString("url")?.takeIf { it.isNotBlank() },
+                    patchSize = patch?.optLong("size") ?: 0,
                 )
             }
         }
@@ -208,20 +223,56 @@ class Updater(private val context: Context) {
         return fallback
     }
 
+    /** Patch von genau der installierten Version: „OfficeDrax-delta-from-<versionCode>.odpatch“. */
+    private fun patch(assets: JSONArray?): JSONObject? {
+        if (assets == null) return null
+        val name = "OfficeDrax-delta-from-$currentVersionCode.odpatch"
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.optString("name") == name) return a
+        }
+        return null
+    }
+
     // ------------------------------------------------------------------ Laden
 
     /**
-     * APK laden. GitHub leitet die Asset-Adresse auf einen zeitlich begrenzten Download-Link um;
-     * dorthin wird das Token nicht mitgeschickt.
+     * Update laden. Gibt es ein Delta-Update von der installierten Version, werden nur die
+     * Änderungen geladen und mit der installierten APK zur neuen APK zusammengesetzt (Byte für
+     * Byte, geprüft per SHA-256). Klappt das nicht, wird wie bisher die ganze APK geladen.
+     * [onProgress] meldet Fortschritt als (erledigt, gesamt).
      */
     suspend fun download(release: Release, onProgress: (Long, Long) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val target = File(dir, "OfficeDrax-${release.versionName}.apk")
-        var conn = open(release.apiAssetUrl, token, accept = "application/octet-stream", follow = false)
+        release.patchUrl?.let { url ->
+            val delta = runCatching {
+                val patch = File(dir, "update.odpatch")
+                // Fortschritt: Laden 0–30 %, Zusammensetzen 30–100 %
+                fetch(url, patch, release.patchSize) { d, t -> onProgress(d * 300 / maxOf(t, 1L), 1000) }
+                applyPatch(patch, target) { w, t -> onProgress(300 + w * 700 / maxOf(t, 1L), 1000) }
+                patch.delete()
+                verify(target, release)
+            }
+            if (delta.isSuccess) return@withContext target
+            android.util.Log.w("OfficeDraxUpdate", "Delta-Update fehlgeschlagen, lade die ganze APK", delta.exceptionOrNull())
+            dir.listFiles()?.forEach { it.delete() }
+        }
+        fetch(release.apiAssetUrl, target, release.size, onProgress)
+        verify(target, release)
+        target
+    }
+
+    /**
+     * Release-Asset laden. GitHub leitet die Asset-Adresse auf einen zeitlich begrenzten
+     * Download-Link um; dorthin wird das Token nicht mitgeschickt.
+     */
+    private fun fetch(assetUrl: String, target: File, expected: Long, onProgress: (Long, Long) -> Unit) {
+        var conn = open(assetUrl, token, accept = "application/octet-stream", follow = false)
         if (conn.responseCode in listOf(401, 403, 404) && token != null) {
             conn.disconnect()
-            conn = open(release.apiAssetUrl, null, accept = "application/octet-stream", follow = false)
+            conn = open(assetUrl, null, accept = "application/octet-stream", follow = false)
         }
         var hops = 0
         while (conn.responseCode in 300..399 && hops++ < 5) {
@@ -234,7 +285,7 @@ class Updater(private val context: Context) {
             conn.disconnect()
             throw IOException(context.getString(R.string.update_err_http, code))
         }
-        val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.size
+        val total = conn.contentLengthLong.takeIf { it > 0 } ?: expected
         conn.inputStream.use { input ->
             target.outputStream().use { out ->
                 val buf = ByteArray(256 * 1024)
@@ -254,8 +305,80 @@ class Updater(private val context: Context) {
             }
         }
         conn.disconnect()
-        verify(target, release)
-        target
+    }
+
+    /**
+     * Delta-Update anwenden (Format siehe scripts/make-delta.py): Bereiche aus der installierten
+     * APK kopieren, neue Bytes aus dem Patch übernehmen; am Ende Größe und SHA-256 prüfen.
+     * [requireFrom] = installierte Version, für die der Patch gebaut sein muss (null = nicht prüfen).
+     */
+    internal fun applyPatch(
+        patch: File,
+        target: File,
+        requireFrom: Int? = currentVersionCode,
+        onProgress: (Long, Long) -> Unit,
+    ): String {
+        val corrupt = IOException(context.getString(R.string.update_err_corrupt))
+        val base = File(context.applicationInfo.sourceDir)
+        return DataInputStream(BufferedInputStream(GZIPInputStream(patch.inputStream(), 1 shl 16), 1 shl 16)).use { p ->
+            val magic = ByteArray(4)
+            p.readFully(magic)
+            if (String(magic, Charsets.US_ASCII) != "ODP1") throw corrupt
+            val head = ByteArray(p.readInt())
+            p.readFully(head)
+            val meta = JSONObject(String(head, Charsets.UTF_8))
+            if (requireFrom != null && meta.optInt("from") != requireFrom) throw corrupt
+            val size = meta.getLong("size")
+            val sha = meta.getString("sha256")
+            val md = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(1 shl 20)
+            var written = 0L
+            var lastReport = 0L
+            RandomAccessFile(base, "r").use { old ->
+                BufferedOutputStream(FileOutputStream(target), 1 shl 20).use { out ->
+                    loop@ while (true) {
+                        when (p.readUnsignedByte()) {
+                            'C'.code -> {
+                                old.seek(p.readLong())
+                                var len = p.readLong()
+                                while (len > 0) {
+                                    val n = old.read(buf, 0, minOf(len, buf.size.toLong()).toInt())
+                                    if (n < 0) throw corrupt
+                                    out.write(buf, 0, n)
+                                    md.update(buf, 0, n)
+                                    len -= n
+                                    written += n
+                                }
+                            }
+                            'L'.code -> {
+                                var len = p.readLong()
+                                while (len > 0) {
+                                    val n = p.read(buf, 0, minOf(len, buf.size.toLong()).toInt())
+                                    if (n < 0) throw corrupt
+                                    out.write(buf, 0, n)
+                                    md.update(buf, 0, n)
+                                    len -= n
+                                    written += n
+                                }
+                            }
+                            'E'.code -> break@loop
+                            else -> throw corrupt
+                        }
+                        if (written - lastReport > 4L * 1024 * 1024) {
+                            lastReport = written
+                            onProgress(written, size)
+                        }
+                    }
+                }
+            }
+            onProgress(written, size)
+            val got = md.digest().joinToString("") { "%02x".format(it) }
+            if (written != size || got != sha) {
+                target.delete()
+                throw corrupt
+            }
+            got
+        }
     }
 
     /** Nur eine echte, neuere OfficeDrax-APK mit derselben Signatur akzeptieren. */

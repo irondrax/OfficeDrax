@@ -153,12 +153,36 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
       - name: APK holen
         uses: actions/cache/restore@v4
         with:
           path: dist
           key: officedrax-apk-${{ github.run_id }}-${{ github.run_attempt }}
           fail-on-cache-miss: true
+
+      - name: Delta-Updates von den letzten Versionen erzeugen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          # Wer eine dieser Versionen installiert hat, lädt nur die Änderungen (meist wenige MB).
+          APK=$(ls dist/*.apk | head -1)
+          mkdir -p deltas
+          for tag in $(gh api "repos/${{ github.repository }}/releases?per_page=5" --jq '.[].tag_name'); do
+            code=${tag##*.}
+            case "$code" in ''|*[!0-9]*) continue ;; esac
+            [ "$code" -lt "$VERSION" ] || continue
+            rm -rf prev && mkdir prev
+            gh release download "$tag" --repo "${{ github.repository }}" -p OfficeDrax.apk -D prev || continue
+            python3 scripts/make-delta.py prev/OfficeDrax.apk "$APK" "$code" "$VERSION" \
+              "deltas/OfficeDrax-delta-from-$code.odpatch" || echo "Delta von $tag übersprungen"
+          done
+          rm -rf prev
+          ls -la deltas
 
       - name: GitHub-Release mit APK erstellen
         env:
@@ -171,8 +195,10 @@ jobs:
           cp "$APK" OfficeDrax.apk
           # Versionshinweise aus der Commit-Nachricht (ohne Signaturzeilen) – zeigt auch der Updater der App.
           printf '%s\n' "$HEAD_MSG" | grep -vE '^(Co-Authored-By|Claude-Session):' > notes.md
-          printf '\n---\nIm Emulator getestet (Öffnen, Wischen, PDF-Export, Speichern). Installation: OfficeDrax.apk auf dem Handy öffnen oder in der App unter ⋮ › Updates.\n' >> notes.md
-          gh release create "$TAG" "$APK" OfficeDrax.apk \
+          printf '\n---\nIm Emulator getestet (Öffnen, Wischen, PDF-Export, Speichern). Installation: OfficeDrax.apk auf dem Handy öffnen oder in der App unter Einstellungen › Updates (lädt nur die Änderungen, wenn eine der letzten Versionen installiert ist).\n' >> notes.md
+          shopt -s nullglob
+          DELTAS=(deltas/*.odpatch)
+          gh release create "$TAG" "$APK" OfficeDrax.apk "${DELTAS[@]}" \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "OfficeDrax 1.0.$VERSION" \

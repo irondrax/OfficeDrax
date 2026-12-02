@@ -121,6 +121,7 @@
     <string name="update_checking">Suche nach neuer Version …</string>
     <string name="update_check_now">Jetzt prüfen</string>
     <string name="update_available">Neue Version %1$s verfügbar (%2$s)</string>
+    <string name="update_available_delta">Neue Version %1$s verfügbar – nur die Änderungen werden geladen (%2$s statt %3$s)</string>
     <string name="update_install">Herunterladen und installieren</string>
     <string name="update_install_now">Installieren</string>
     <string name="update_up_to_date">OfficeDrax ist aktuell (geprüft um %1$s).</string>

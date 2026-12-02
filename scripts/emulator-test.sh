@@ -213,6 +213,35 @@ else
   echo "HINWEIS: kein Token für die Updater-Prüfung"
 fi
 
+# Delta-Update: aus der installierten APK und einem Patch eine andere APK (das vorige Release)
+# Byte für Byte zusammensetzen – dieselbe Logik wie beim echten Update.
+PREV=$(mktemp -d)
+if curl -sfL -o "$PREV/prev.apk" "https://github.com/${GITHUB_REPOSITORY:-irondrax/OfficeDrax}/releases/latest/download/OfficeDrax.apk" &&
+   python3 scripts/make-delta.py "$APK" "$PREV/prev.apk" 0 0 "$PREV/delta-test.odpatch"; then
+  want=$(sha256sum "$PREV/prev.apk" | cut -d' ' -f1)
+  ext=/sdcard/Android/data/$PKG/files
+  adb shell mkdir -p "$ext" >/dev/null 2>&1
+  if adb push "$PREV/delta-test.odpatch" "$ext/delta-test.odpatch" >/dev/null 2>&1; then
+    adb shell am force-stop $PKG
+    adb logcat -c
+    adb shell am start -W -n $PKG/.MainActivity --ez $PKG.TEST_DELTA true >/dev/null
+    dl=""
+    for i in $(seq 1 30); do
+      sleep 2
+      dl=$(adb logcat -d -s OfficeDraxTest:* | grep "OFFICEDRAX_DELTA" | tail -1)
+      [ -n "$dl" ] && break
+    done
+    echo "CHECK delta: ${dl#*OFFICEDRAX_DELTA } (erwartet sha=$want)"
+    if ! echo "$dl" | grep -q "ok sha=$want"; then echo "Delta-Update setzt die APK nicht korrekt zusammen"; status=1; fi
+    adb shell rm -f "$ext/delta-test.odpatch" >/dev/null 2>&1
+  else
+    echo "HINWEIS: Patch konnte nicht aufs Gerät kopiert werden – Delta-Test übersprungen"
+  fi
+else
+  echo "HINWEIS: kein voriges Release oder Patch-Erzeugung fehlgeschlagen – Delta-Test übersprungen"
+fi
+rm -rf "$PREV"
+
 # Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/null
