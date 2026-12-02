@@ -765,6 +765,16 @@
     if (area.getAttribute('inputmode') !== mode) area.setAttribute('inputmode', mode);
   }
 
+  /** Ist die Bildschirmtastatur gerade offen? (Die App verkleinert die Ansicht um die Tastatur.) */
+  function keyboardOpen() {
+    try {
+      var top = window.top;
+      return top.innerHeight < top.screen.height * 0.62;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // ---------------------------------------------------------------- Touch-Gesten
 
   /**
@@ -1703,6 +1713,8 @@
           setKeyboard(false);
           return;
         }
+        // Ein Finger, der einen laufenden Bildlauf anhält, ist kein Tippen ins Dokument.
+        var stopsFling = !!fling;
         stopFling();
         touches[e.pointerId] = point(e);
         owned[e.pointerId] = true;
@@ -1725,6 +1737,7 @@
           start: p,
           last: p,
           mode: 'pending',
+          stopsFling: stopsFling,
           t: performance.now(),
           vx: 0,
           vy: 0,
@@ -1766,6 +1779,9 @@
         if (state.mode === 'pending' && Math.hypot(dx, dy) > MOVE_SLOP) {
           clearTimeout(state.timer);
           state.mode = 'scroll';
+          // Scrollen öffnet keine Tastatur: ist sie zu, bleibt sie zu (auch wenn der Editor dabei
+          // das Eingabefeld wieder fokussiert). Ist sie offen, bleibt sie offen.
+          if (!keyboardOpen()) setKeyboard(false);
           // Achse festlegen wie in Office-Apps: überwiegend senkrecht = nur senkrecht scrollen.
           var ax = Math.abs(dx);
           var ay = Math.abs(dy);
@@ -1838,6 +1854,9 @@
         });
         ctx.__officedrax = true;
         s.target.dispatchEvent(ctx);
+      } else if (s.stopsFling) {
+        // Bildlauf angehalten: weder Cursor setzen noch Tastatur öffnen
+        keepAligned();
       } else {
         // Tippen: Cursor setzen. In Tabellen erst beim Doppeltippen (Zelle bearbeiten)
         // die Tastatur zeigen – wie in den Office-Apps.

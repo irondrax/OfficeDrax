@@ -43,7 +43,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz
   (dieselbe Taste oder „Zurück“ beendet es)
 - **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“)
-- Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
+- Die Tastatur erscheint nur, wenn ins Dokument getippt wird – Scrollen öffnet sie nie, und wer
+  einen Bildlauf mit dem Finger anhält, setzt dabei keinen Cursor; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
 
 ### PDF
