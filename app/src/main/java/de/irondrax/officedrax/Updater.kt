@@ -62,6 +62,31 @@ class Updater(private val context: Context) {
         get() = prefs.getLong("last_check", 0L)
         set(value) = prefs.edit().putLong("last_check", value).apply()
 
+    /**
+     * Fertig geladene und geprüfte APK einer neueren Version (bleibt erhalten, bis sie installiert
+     * ist – auch wenn die App zwischendurch in den Hintergrund ging oder neu aufgebaut wurde).
+     */
+    fun readyApk(): Pair<File, String>? {
+        val path = prefs.getString("ready_path", null) ?: return null
+        val code = prefs.getInt("ready_code", 0)
+        val file = File(path)
+        if (code <= currentVersionCode || !file.isFile) {
+            // schon installiert oder Datei weg: aufräumen
+            prefs.edit().remove("ready_path").remove("ready_code").remove("ready_name").apply()
+            if (code <= currentVersionCode) file.delete()
+            return null
+        }
+        return file to (prefs.getString("ready_name", null) ?: "")
+    }
+
+    internal fun markReady(file: File, release: Release) {
+        prefs.edit()
+            .putString("ready_path", file.path)
+            .putInt("ready_code", release.versionCode)
+            .putString("ready_name", release.versionName)
+            .apply()
+    }
+
     /** Version, zu der der Nutzer „Später“ gesagt hat (kein erneuter Hinweis beim Start). */
     var dismissedVersion: Int
         get() = prefs.getInt("dismissed", 0)

@@ -27,7 +27,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.AppBarLayout
@@ -145,6 +147,12 @@ class MainActivity : AppCompatActivity() {
             defaultCard.visibility = View.GONE
         }
         if (savedInstanceState == null) autoCheckUpdates()
+        // Update fertig geladen, während die Startseite sichtbar ist (auch ohne offenes Fenster)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                UpdateJob.state.collect { if (it is UpdateJob.State.Ready) offerReadyUpdate() }
+            }
+        }
         if (savedInstanceState?.getBoolean("designOpen") == true || intent.getBooleanExtra(EXTRA_SHOW_DESIGN, false)) {
             toolbar.post { showDesign() }
         } else if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SHOW_SETTINGS, false)) {
@@ -179,6 +187,7 @@ class MainActivity : AppCompatActivity() {
         prewarmWebView()
         continueDefaultSetup()
         updateDefaultCard()
+        offerReadyUpdate()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -403,6 +412,35 @@ class MainActivity : AppCompatActivity() {
             snack(getString(R.string.update_need_permission))
             installPermission.launch(updater.installPermissionIntent())
         }.show()
+    }
+
+    private var readySnack: Snackbar? = null
+
+    /**
+     * Geladenes Update: Ging der Bildschirm während des Downloads aus, öffnet sich das
+     * Installationsfenster jetzt; sonst bleibt ein Hinweis mit „Installieren“, bis es installiert ist.
+     */
+    private fun offerReadyUpdate() {
+        val (file, name) = updater.readyApk() ?: return
+        if (UpdateJob.installWhenVisible) {
+            UpdateJob.installWhenVisible = false
+            installApk(file)
+            return
+        }
+        if (readySnack?.isShownOrQueued == true) return
+        readySnack = Snackbar.make(findViewById(R.id.fabOpen), getString(R.string.update_ready_snack, name), Snackbar.LENGTH_INDEFINITE)
+            .setAction(R.string.update_install_now) { installApk(file) }
+            .also { it.show() }
+    }
+
+    private fun installApk(file: java.io.File) {
+        if (!updater.canInstall()) {
+            pendingApk = file
+            snack(getString(R.string.update_need_permission))
+            installPermission.launch(updater.installPermissionIntent())
+            return
+        }
+        runCatching { startActivity(updater.installIntent(file)) }
     }
 
     /** Beim Start höchstens alle 12 Stunden still nachsehen; bei neuer Version ein Hinweis. */

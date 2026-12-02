@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -18,6 +19,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.DateFormat
@@ -46,6 +48,11 @@ class UpdateSheet(
     private lateinit var tokenLayout: TextInputLayout
     private var release: Updater.Release? = null
     private var busy = false
+    /** Geladene APK, die nur noch installiert werden muss. */
+    private var readyFile: File? = null
+    /** In diesem Fenster gestarteter Download (dann auch Fehler anzeigen). */
+    private var started = false
+    private var watch: Job? = null
 
     fun show() {
         dialog = BottomSheetDialog(activity)
@@ -133,9 +140,61 @@ class UpdateSheet(
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
 
-        when (known) {
-            null -> check()
-            else -> showResult(known)
+        // Läuft schon ein Download oder ist eine APK geladen, direkt dort weitermachen.
+        when (val s = UpdateJob.current(updater)) {
+            is UpdateJob.State.Running, is UpdateJob.State.Ready -> render(s)
+            else -> when (known) {
+                null -> check()
+                else -> showResult(known)
+            }
+        }
+        watch = activity.lifecycleScope.launch {
+            UpdateJob.state.collect { s ->
+                if (!dialog.isShowing) return@collect
+                when (s) {
+                    is UpdateJob.State.Running, is UpdateJob.State.Ready -> render(s)
+                    is UpdateJob.State.Failed -> if (started) render(s)
+                    UpdateJob.State.Idle -> Unit
+                }
+            }
+        }
+        dialog.setOnDismissListener { watch?.cancel() }
+    }
+
+    private fun render(s: UpdateJob.State) {
+        when (s) {
+            is UpdateJob.State.Running -> {
+                busy = true
+                readyFile = null
+                action.isEnabled = false
+                status.text = activity.getString(R.string.update_downloading, s.versionName)
+                progress.isIndeterminate = s.total <= 0
+                progress.max = 1000
+                if (s.total > 0) progress.setProgressCompat((s.done * 1000 / s.total).toInt().coerceIn(0, 1000), true)
+                progress.visibility = View.VISIBLE
+            }
+            is UpdateJob.State.Ready -> {
+                busy = false
+                readyFile = s.file
+                progress.visibility = View.GONE
+                action.isEnabled = true
+                status.text = activity.getString(R.string.update_ready, s.versionName)
+                action.setText(R.string.update_install_now)
+                // Gleich installieren – aber nur im Vordergrund (sonst öffnet die Startseite
+                // das Installationsfenster, sobald OfficeDrax wieder sichtbar ist).
+                if (UpdateJob.installWhenVisible && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    UpdateJob.installWhenVisible = false
+                    install(s.file)
+                }
+            }
+            is UpdateJob.State.Failed -> {
+                busy = false
+                progress.visibility = View.GONE
+                action.isEnabled = true
+                status.text = activity.getString(R.string.update_download_failed, s.message)
+                action.setText(if (release != null) R.string.update_install else R.string.update_check_now)
+            }
+            UpdateJob.State.Idle -> Unit
         }
     }
 
@@ -152,6 +211,10 @@ class UpdateSheet(
 
     private fun onAction() {
         if (busy) return
+        readyFile?.let {
+            install(it)
+            return
+        }
         val r = release
         if (r == null) check() else download(r)
     }
@@ -203,33 +266,8 @@ class UpdateSheet(
     }
 
     private fun download(r: Updater.Release) {
-        busy = true
-        action.isEnabled = false
-        status.text = activity.getString(R.string.update_downloading, r.versionName)
-        progress.isIndeterminate = false
-        progress.max = 1000
-        progress.progress = 0
-        progress.visibility = View.VISIBLE
-        activity.lifecycleScope.launch {
-            val apk = runCatching {
-                updater.download(r) { done, total ->
-                    activity.runOnUiThread {
-                        if (total > 0) progress.setProgressCompat((done * 1000 / total).toInt(), true)
-                    }
-                }
-            }
-            busy = false
-            action.isEnabled = true
-            progress.visibility = View.GONE
-            apk.onSuccess { file ->
-                status.text = activity.getString(R.string.update_ready, r.versionName)
-                action.setText(R.string.update_install_now)
-                action.setOnClickListener { install(file) }
-                install(file)
-            }.onFailure { e ->
-                status.text = activity.getString(R.string.update_download_failed, e.message ?: "")
-            }
-        }
+        started = true
+        UpdateJob.start(activity, r)
     }
 
     private fun install(apk: File) {

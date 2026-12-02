@@ -137,6 +137,7 @@
     <string name="update_need_permission">Erlaube OfficeDrax einmalig „Unbekannte Apps installieren“, dann geht es weiter.</string>
     <string name="update_snack">OfficeDrax %1$s ist verfügbar</string>
     <string name="update_snack_show">Anzeigen</string>
+    <string name="update_ready_snack">OfficeDrax %1$s ist geladen</string>
     <string name="update_err_need_token">Kein Zugriff auf das Repository – bitte ein Zugangstoken eintragen.</string>
     <string name="update_err_token_invalid">Das Zugangstoken ist ungültig oder abgelaufen.</string>
     <string name="update_err_token_rights">Das Token hat keinen Lesezugriff auf dieses Repository (Contents: Read-only).</string>
