@@ -37,6 +37,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   ausgeschaltet, merkt sich die App das
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
+- Eingeklappte Werkzeugleiste: ein aufgeklappter Reiter klappt beim Berühren des Dokuments wieder zu
 - Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
 - Schmale Titelleiste im Editor mit **Rückgängig/Wiederholen** (Speichern, PDF, Teilen … im Menü ⋮) –
   die Werkzeugleiste darunter nutzt die volle Breite
@@ -71,9 +72,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
 - **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite
 - **Design:** immer in den Office-Farben (Word blau, Excel grün, PowerPoint orange, PDF rot);
-  Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System; dazu dezente Strukturen
-  für den Hintergrund der Startseite (Papier, Leinen, Punktraster, Diagonal, Wellen, Millimeter) –
-  die Dokumentseiten bleiben immer weiß und originalgetreu
+  Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System – die Dokumentseiten
+  bleiben immer weiß und originalgetreu
 - **Updates in der App:** Einstellungen › Updates sucht hier nach neuen Versionen und lädt nur die
   **Änderungen** (Delta-Update, meist wenige MB statt gut 220 MB): Der Patch wird mit der
   installierten App Byte für Byte zur neuen APK zusammengesetzt und per SHA-256, Paketname, Version
@@ -121,7 +121,7 @@ app/src/main/java/de/irondrax/officedrax/
   EditorActivity.kt      Editor: WebView, Speichern/PDF/Drucken/Teilen, Unterschriften
   OfficeWebView.kt       WebView mit angepasster Tastaturanbindung
   AppServer.kt           liefert Engine und Dateien lokal an die WebView (kein Netzwerk)
-  Design*.kt, TextureDrawable.kt   Office-Farben, Erscheinungsbild, Strukturen der Startseite
+  Design*.kt             Office-Farben und Erscheinungsbild
   Signature*.kt          Unterschriften zeichnen, importieren, speichern
   Updater.kt, UpdateSheet.kt   Update-Prüfung und Installation
   Formats.kt, DefaultApps.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt

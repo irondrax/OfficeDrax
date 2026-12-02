@@ -88,10 +88,7 @@ class SettingsSheet(
         header(R.string.settings_section_look)
         row(
             R.string.settings_design,
-            listOf(
-                activity.getString(Design.appearance(prefs).label),
-                activity.getString(Design.texture(prefs).label),
-            ).joinToString(" · "),
+            activity.getString(Design.appearance(prefs).label),
         ) {
             dialog.dismiss()
             actions.openDesign()
@@ -100,7 +97,7 @@ class SettingsSheet(
             isChecked = prefs.mobileView
             setOnCheckedChangeListener { _, checked -> prefs.mobileView = checked }
         }
-        row(R.string.settings_mobile_view, activity.getString(R.string.settings_mobile_view_hint), mobileSwitch) {
+        row(R.string.settings_mobile_view, null, mobileSwitch) {
             mobileSwitch.toggle()
         }
 

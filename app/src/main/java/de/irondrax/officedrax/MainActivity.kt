@@ -108,12 +108,6 @@ class MainActivity : AppCompatActivity() {
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
         Design.paintBar(findViewById(R.id.appBar), Design.barColor(this, prefs, null))
-        // Struktur dezent im Hintergrund der Startseite
-        Design.texture(prefs).takeIf { it != Design.Texture.NONE }?.let { t ->
-            val surface = com.google.android.material.color.MaterialColors.getColor(toolbar, android.R.attr.colorBackground)
-            findViewById<View>(R.id.root).background =
-                TextureDrawable(surface, t, resources.displayMetrics.density, !Design.isNight(this))
-        }
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.action_settings) showSettings()

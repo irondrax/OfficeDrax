@@ -765,6 +765,18 @@
     if (area.getAttribute('inputmode') !== mode) area.setAttribute('inputmode', mode);
   }
 
+  /**
+   * Eingeklappte Werkzeugleiste („temporärer Reiter“): ist ein Reiter aufgeklappt, klappt eine
+   * Berührung außerhalb ihn wieder zu – wie in Desktop-Programmen. Die feste Leiste bleibt.
+   */
+  function collapseTempToolbar() {
+    try {
+      var app = window.DE || window.PE || window.SSE || window.PDFE;
+      var t = app && app.getController('Toolbar').toolbar;
+      if (t && t.isFolded && typeof t.isExpanded === 'function' && t.isExpanded()) t.collapse();
+    } catch (e) {}
+  }
+
   /** Ist die Bildschirmtastatur gerade offen? (Die App verkleinert die Ansicht um die Tastatur.) */
   function keyboardOpen() {
     try {
@@ -1716,6 +1728,7 @@
         // Ein Finger, der einen laufenden Bildlauf anhält, ist kein Tippen ins Dokument.
         var stopsFling = !!fling;
         stopFling();
+        collapseTempToolbar();
         touches[e.pointerId] = point(e);
         owned[e.pointerId] = true;
         swallow(e);
@@ -1865,7 +1878,15 @@
           now - lastTap.t < 400 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 30;
         lastTap = { t: isDouble ? 0 : now, x: s.start.clientX, y: s.start.clientY };
         // PDF: Text gibt es nur in Kommentaren/Textfeldern – Tastatur erst beim Doppeltippen.
-        setKeyboard((kind !== 'cell' && kind !== 'pdf') || isDouble);
+        var wantKeyboard = (kind !== 'cell' && kind !== 'pdf') || isDouble;
+        setKeyboard(wantKeyboard);
+        // Android öffnet die Tastatur nur, wenn das Eingabefeld beim Tippen den Fokus bekommt.
+        // Hat es ihn schon (nach dem Öffnen oder nach dem Scrollen), kurz lösen – der Editor
+        // fokussiert es beim Tippen gleich wieder, und die Tastatur erscheint.
+        if (wantKeyboard && !keyboardOpen()) {
+          var areaK = document.getElementById('area_id');
+          if (areaK && document.activeElement === areaK) areaK.blur();
+        }
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
         // Der Editor scrollt beim Tippen evtl. seitlich zum Cursor – bei voller Breite zurück.

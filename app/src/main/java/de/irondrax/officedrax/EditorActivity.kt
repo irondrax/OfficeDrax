@@ -187,11 +187,10 @@ class EditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = Prefs(this)
-        // CI: „ERSCHEINUNGSBILD[:STRUKTUR[:MOBILE]]“
+        // CI: „ERSCHEINUNGSBILD[:MOBILE]“
         intent.getStringExtra(EXTRA_TEST_DESIGN)?.split(':')?.takeIf { it.isNotEmpty() }?.let { parts ->
             prefs.appearance = parts[0]
-            prefs.texture = parts.getOrNull(1) ?: "NONE"
-            prefs.mobileView = parts.getOrNull(2) == "MOBILE"
+            prefs.mobileView = parts.getOrNull(1) == "MOBILE"
             Design.applyNightMode(prefs)
         }
         Design.applyTo(this, prefs)

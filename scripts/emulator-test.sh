@@ -43,8 +43,8 @@ check_offer "Apple Pages als octet-stream" yes /Download/Brief.pages application
 check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
-# Letzter Fall: Design „AMOLED + Papier + Mobilansicht“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:AMOLED:PAPER:MOBILE; do
+# Letzter Fall: Design „AMOLED + Mobilansicht“ (bleibt danach gesetzt, daher zuletzt).
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:AMOLED:MOBILE; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}

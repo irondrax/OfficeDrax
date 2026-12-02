@@ -11,11 +11,6 @@ class Prefs(context: Context) {
             ?: if (sp.getBoolean("editor_system_theme", false)) "SYSTEM" else "LIGHT"
         set(value) = sp.edit().putString("appearance", value).apply()
 
-    /** Struktur des Hintergrunds der Startseite (Design.Texture-Name). */
-    var texture: String
-        get() = sp.getString("texture", null) ?: "NONE"
-        set(value) = sp.edit().putString("texture", value).apply()
-
     /** Word-Dokumente in der Mobilansicht öffnen (Text an die Bildschirmbreite umbrochen). */
     var mobileView: Boolean
         get() = sp.getBoolean("mobile_view", false)

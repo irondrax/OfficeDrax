@@ -8,27 +8,9 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 
 /**
- * Design: Office-Farben, Erscheinungsbild (Hell, Dunkel, AMOLED, System) für App und Editor
- * sowie eine dezente Struktur im Hintergrund der Startseite.
+ * Design: Office-Farben, Erscheinungsbild (Hell, Dunkel, AMOLED, System) für App und Editor.
  */
 object Design {
-
-    /**
-     * Strukturen für den Hintergrund der Startseite: dezent, aber sichtbar. Die Leisten bleiben
-     * einfarbig in den Office-Farben.
-     */
-    enum class Texture(@StringRes val label: Int) {
-        NONE(R.string.texture_none),
-        PAPER(R.string.texture_paper),
-        LINEN(R.string.texture_linen),
-        DOTGRID(R.string.texture_dotgrid),
-        DIAGONAL(R.string.texture_diagonal),
-        SOFTWAVES(R.string.texture_softwaves),
-        MILLIMETER(R.string.texture_millimeter),
-    }
-
-    fun texture(prefs: Prefs): Texture =
-        runCatching { Texture.valueOf(prefs.texture) }.getOrDefault(Texture.NONE)
 
     /** Leiste einfarbig (volle Deckkraft) einfärben. */
     fun paintBar(view: android.view.View, color: Int) {
