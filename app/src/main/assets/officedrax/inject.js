@@ -32,6 +32,7 @@
       if (hc && /^#[0-9a-fA-F]{6}$/.test(hc)) out.header = hc;
       if (ui && /^theme-[a-z-]+$/.test(ui)) out.theme = ui;
       out.mobile = q.get('mv') === '1';
+      if (q.get('dbg') === '1') window.__officedraxKbdDebug = true;
     } catch (e) {}
     return out;
   })();
@@ -1722,6 +1723,7 @@
       function (e) {
         if (e.__officedrax || e.pointerType !== 'touch') return;
         lastUserTouch = Date.now();
+        if (window.__officedraxKbdDebug) console.warn('[kbd] down inDoc=' + inDocument(e.target) + ' fling=' + !!fling + ' t=' + (e.target && (e.target.id || e.target.tagName)));
         if (!inDocument(e.target)) {
           // Werkzeugleiste & Co.: keine Tastatur aufklappen lassen.
           setKeyboard(false);
@@ -1869,6 +1871,8 @@
         });
         ctx.__officedrax = true;
         s.target.dispatchEvent(ctx);
+      } else if (window.__officedraxKbdDebug && console.warn('[kbd] end mode=' + s.mode + ' stopsFling=' + s.stopsFling)) {
+        // nur Diagnose
       } else if (s.stopsFling) {
         // Bildlauf angehalten: weder Cursor setzen noch Tastatur öffnen
         keepAligned();
@@ -1901,9 +1905,19 @@
           setTimeout(function () {
             try {
               var n = window.top.OfficeDraxNative;
-              if (n && n.showKeyboard && document.activeElement && document.activeElement.id === 'area_id') n.showKeyboard();
-            } catch (e) {}
+              var act = document.activeElement;
+              if (window.__officedraxKbdDebug) console.warn('[kbd] request active=' + (act && (act.id || act.tagName)) + ' native=' + !!(n && n.showKeyboard));
+              if (act && act.id !== 'area_id') {
+                var areaF = document.getElementById('area_id');
+                if (areaF) areaF.focus();
+              }
+              if (n && n.showKeyboard) n.showKeyboard();
+            } catch (e) {
+              console.warn('[kbd] ' + e);
+            }
           }, 60);
+        } else if (window.__officedraxKbdDebug) {
+          console.warn('[kbd] no request want=' + wantKeyboard + ' open=' + keyboardOpen() + ' h=' + window.top.innerHeight + ' sh=' + window.top.screen.height);
         }
         setTimeout(keepAligned, 250);
       }

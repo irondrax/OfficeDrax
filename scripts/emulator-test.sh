@@ -159,6 +159,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     # Ins Dokument tippen (zweimal: Cursor setzen, Tastatur öffnen) – die Tastatur verbindet sich;
     # deren automatische Großschreibung muss aus sein.
     adb shell input tap 540 1500; sleep 1; adb shell input tap 540 1500; sleep 4
+    adb logcat -d -s OfficeDraxJS:* OfficeDraxIme:* | grep -E '\[kbd\]|showKeyboard' | tail -12
     adb exec-out screencap -p > "$OUT/$TAG-keyboard.png"
     adb shell dumpsys input_method | grep -iE "inputType|mServedView|mInputShown|imeOptions" | head -8
     adb logcat -d -s OfficeDraxIme:* | tail -3

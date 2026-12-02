@@ -376,6 +376,7 @@ class EditorActivity : AppCompatActivity() {
             .appendQueryParameter("ui", Design.editorTheme(this, prefs))
             // Word: Mobilansicht (Text an die Bildschirmbreite umbrochen) – nur Darstellung
             .appendQueryParameter("mv", if (mobileView) "1" else "0")
+            .apply { if (autotest != null) appendQueryParameter("dbg", "1") }
             .build()
         webView.loadUrl(url.toString())
     }
