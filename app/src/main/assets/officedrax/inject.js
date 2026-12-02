@@ -1095,6 +1095,7 @@
     var textFitKind = kind === 'word' || kind === 'pdf';
     var textFit = false;
     var textFitSince = 0;
+    var lastUserTouch = 0; // letzte Berührung (Dokument oder Werkzeugleiste)
     // beim Öffnen einmal anwenden; eigenes Zoomen (Geste, Zoom-Knöpfe) bricht das ab
     var textFitWanted = false;
     try {
@@ -1720,6 +1721,7 @@
       'pointerdown',
       function (e) {
         if (e.__officedrax || e.pointerType !== 'touch') return;
+        lastUserTouch = Date.now();
         if (!inDocument(e.target)) {
           // Werkzeugleiste & Co.: keine Tastatur aufklappen lassen.
           setKeyboard(false);
@@ -1958,8 +1960,8 @@
           if (textFit) {
             var tz = textFitZoom();
             if (widthChanged && tz) setTextFit(true);
-            else if (tz && Math.abs(z - tz) > 0.5 && Date.now() - textFitSince < 3000) {
-              // kurz nach dem Einschalten: das Öffnen hat noch auf volle Breite gezoomt
+            else if (tz && Math.abs(z - tz) > 0.5 && lastUserTouch < textFitSince) {
+              // ohne Berührung geändert (z. B. das Öffnen zoomt noch einmal auf volle Breite)
               setTextFit(true);
             } else if (tz && Math.abs(z - tz) > 0.5) {
               // Zoom über die Knöpfe des Editors geändert
