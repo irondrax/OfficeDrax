@@ -1896,6 +1896,15 @@
         setTimeout(function () {
           if (window.__officedraxSeedContext) window.__officedraxSeedContext();
         }, 80);
+        // Tastatur über die App öffnen (Android zeigt sie hier nicht von selbst)
+        if (wantKeyboard && !keyboardOpen()) {
+          setTimeout(function () {
+            try {
+              var n = window.top.OfficeDraxNative;
+              if (n && n.showKeyboard && document.activeElement && document.activeElement.id === 'area_id') n.showKeyboard();
+            } catch (e) {}
+          }, 60);
+        }
         setTimeout(keepAligned, 250);
       }
     }

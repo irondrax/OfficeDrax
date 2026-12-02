@@ -162,6 +162,10 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     adb exec-out screencap -p > "$OUT/$TAG-keyboard.png"
     adb shell dumpsys input_method | grep -iE "inputType|mServedView|mInputShown|imeOptions" | head -8
     adb logcat -d -s OfficeDraxIme:* | tail -3
+    # Tippen ins Dokument muss die Tastatur über die App anfordern
+    kb=$(adb logcat -d -s OfficeDraxIme:* | grep -c "showKeyboard")
+    echo "CHECK $TAG tastatur angefordert: ${kb}x"
+    if [ "${kb:-0}" -lt 1 ]; then echo "Tippen fordert keine Tastatur an ($TAG)"; status=1; fi
     ime=$(adb logcat -d -s OfficeDraxIme:* | grep "caps=off" | tail -1)
     echo "CHECK $TAG tastatur: ${ime:-keine Verbindung}"
     # 0x1000/0x2000/0x4000 = automatische Großschreibung (Zeichen/Wörter/Sätze)

@@ -511,6 +511,22 @@ class EditorActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ Brücke JS ⇄ App
 
     inner class Bridge {
+        /**
+         * Tastatur öffnen, nachdem ins Dokument getippt wurde. Die Berührungen verarbeitet
+         * OfficeDrax selbst (Scrollen, Zoomen …) – Android sieht dabei kein Tippen auf ein
+         * Eingabefeld und blendet die Tastatur sonst nicht ein.
+         */
+        @JavascriptInterface
+        fun showKeyboard() {
+            runOnUiThread {
+                if (!webView.hasFocus()) webView.requestFocus()
+                WindowCompat.getInsetsController(window, webView).show(WindowInsetsCompat.Type.ime())
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.showSoftInput(webView, 0)
+                Log.i("OfficeDraxIme", "showKeyboard")
+            }
+        }
+
         @JavascriptInterface
         fun onEvent(type: String, json: String) {
             val data = parseJson(json)
