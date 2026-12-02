@@ -118,13 +118,13 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if echo "$log" | grep "state-after" | grep -q '\\"statusZoom\\":true'; then echo "Untere Leiste sichtbar ($TAG)"; status=1; fi
     if [ "$KIND" != CELL ]; then
       # Word/PowerPoint: keine Bildlaufleiste, beim Öffnen exakt volle Breite, Seite bündig links.
-      # Word (Seitenansicht): standardmäßig „An Text anpassen“ – Textspalte füllt die Breite.
+      # Word (Seitenansicht) und PDF: standardmäßig „An Text anpassen“ – Textspalte füllt die Breite.
       sb=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"scrollbar\\":\([0-9]*\).*/\1/p' | head -1)
       z=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"zoom\\":\([0-9.]*\).*/\1/p' | head -1)
       fz=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"fitZoom\\":\([0-9.]*\).*/\1/p' | head -1)
       pl=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"pageLeft\\":\(-\{0,1\}[0-9.]*\).*/\1/p' | head -1)
       textfit=0
-      if [ "$KIND" = WORD ] && [ -z "$DESIGN" ]; then
+      if { [ "$KIND" = WORD ] || [ "$KIND" = PDF ]; } && [ -z "$DESIGN" ]; then
         textfit=1
         tfz=$(echo "$log" | grep "state-before" | sed -n 's/.*\\"textFitZoom\\":\([0-9.]*\).*/\1/p' | head -1)
         echo "CHECK $TAG an-text-anpassen=$(echo "$log" | grep "state-before" | grep -o 'textFit\\":[a-z]*' | head -1) textFitZoom=${tfz:-?}"
@@ -144,7 +144,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'links.*view'; then echo "Reiter Verweise/Ansicht fehlen ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = WORD ] && ! echo "$log" | grep "state-after" | grep -q 'mobileButton\\":true'; then echo "Knopf „Mobilansicht“ im Reiter Ansicht fehlt ($TAG)"; status=1; fi
-    if [ "$KIND" = WORD ] && [ -z "$DESIGN" ] && [ "$MODE" != pages ]; then
+    if { [ "$KIND" = WORD ] || [ "$KIND" = PDF ]; } && [ -z "$DESIGN" ] && [ "$MODE" != pages ]; then
       pi=$(echo "$log" | grep "state-after" | sed -n 's/.*\\"pageInfo\\":\\"\([0-9]*\/[0-9]*\)\\".*/\1/p' | head -1)
       echo "CHECK $TAG seitenanzeige=${pi:-keine}"
       if [ -z "$pi" ]; then echo "Seitenanzeige fehlt ($TAG)"; status=1; fi
@@ -152,6 +152,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     # Rückgängig/Wiederholen sitzen in der Titelleiste der App, nicht mehr in der Werkzeugleiste
     if echo "$log" | grep "state-after" | grep -q 'undoInToolbar\\":true'; then echo "Rückgängig noch in der Werkzeugleiste ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ (PDF) fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
   if [ "$TAG" = WORD-fixture ]; then

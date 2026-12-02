@@ -368,7 +368,7 @@
     patchToolbarOverflow();
     installTouch();
     installTypingContext();
-    if (kind === 'word') installPageInfo();
+    if (kind === 'word' || kind === 'pdf') installPageInfo();
     installHistory();
     window.__officedraxState = vendorState;
     if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
@@ -413,7 +413,7 @@
   var historyState = { undo: false, redo: false };
 
   /**
-   * Word: Seitenanzeige „3 / 12“ unten rechts als kleine, halbtransparente Pille. Sie fängt keine
+   * Word und PDF: Seitenanzeige „3 / 12“ unten rechts als kleine, halbtransparente Pille. Sie fängt keine
    * Berührungen ab und ist in der Mobilansicht ausgeblendet (dort gibt es keine Seiten).
    */
   var pageInfo = { current: 0, count: 0, shown: false };
@@ -422,6 +422,30 @@
     // Sichtbare Seite: die mit dem größten sichtbaren Anteil (Seitenlage in CSS-Pixeln der Ansicht)
     function read() {
       var a = window.Asc && Asc.editor;
+      if (kind === 'pdf') {
+        try {
+          var dr = a && a.getDocumentRenderer && a.getDocumentRenderer();
+          if (!dr || !dr.file || !dr.file.pages) return;
+          pageInfo.count = dr.file.pages.length;
+          var top = dr.scrollY || 0;
+          var vh = dr.height || 0;
+          var bestP = -1;
+          var bestV = 0;
+          for (var j = 0; j < (dr.drawingPages || []).length; j++) {
+            var q = dr.drawingPages[j];
+            var t = q.Y - top;
+            if (t > vh) break;
+            var vis = Math.min(t + q.H, vh) - Math.max(t, 0);
+            if (vis > bestV + 1) {
+              bestV = vis;
+              bestP = j;
+            }
+          }
+          if (bestP < 0) bestP = dr.currentPage || 0;
+          pageInfo.current = bestP + 1;
+        } catch (e) {}
+        return;
+      }
       if (!a || !a.WordControl) return;
       try {
         var dd = a.WordControl.m_oDrawingDocument;
@@ -926,10 +950,21 @@
     }
 
     /**
-     * Word (Seitenansicht): kein dunkler Streifen über der ersten Seite – ganz oben liegt die
+     * Word (Seitenansicht) und PDF: kein Streifen über der ersten Seite – ganz oben liegt die
      * Seite direkt unter der Werkzeugleiste.
      */
     function hideTopGap() {
+      if (kind === 'pdf') {
+        try {
+          var dr = viewer();
+          var first = dr && dr.drawingPages && dr.drawingPages[0];
+          var pv = scrollApis().v;
+          if (!first || !pv) return;
+          var py = dr.scrollY || 0;
+          if (first.Y > 0.5 && first.Y < 80 && py < first.Y - 0.5) pv.scrollByY(first.Y - py);
+        } catch (e) {}
+        return;
+      }
       if (kind !== 'word' || readerOn()) return;
       try {
         var d = editor().WordControl.m_oDrawingDocument;
@@ -1034,18 +1069,76 @@
     // verschieben ist gesperrt. Gespeichert wird nichts im Dokument – nur die Ansicht ändert sich.
     // Standardmäßig an. Gemerkt wird nur, was mit dem Knopf gewählt wurde (neuer Schlüssel, damit
     // ältere, automatisch gespeicherte „aus“-Werte nicht mehr gelten).
-    var TEXT_FIT_KEY = 'officedrax-textfit-v2';
+    var TEXT_FIT_KEY = kind === 'pdf' ? 'officedrax-textfit-pdf' : 'officedrax-textfit-v2';
+    var textFitKind = kind === 'word' || kind === 'pdf';
     var textFit = false;
     var textFitSince = 0;
     // beim Öffnen einmal anwenden; eigenes Zoomen (Geste, Zoom-Knöpfe) bricht das ab
     var textFitWanted = false;
     try {
-      textFitWanted = kind === 'word' && localStorage.getItem(TEXT_FIT_KEY) !== '0';
+      textFitWanted = textFitKind && localStorage.getItem(TEXT_FIT_KEY) !== '0';
     } catch (e) {
-      textFitWanted = kind === 'word';
+      textFitWanted = textFitKind;
+    }
+
+    /**
+     * PDF: Ränder aus dem Seiteninhalt. Einige Seiten werden klein gerendert und die äußersten
+     * nicht weißen Spalten gesucht – klappt auch bei eingescannten Seiten. Ergebnis als Anteile
+     * der Seitenbreite (w = 1), mit etwas Luft.
+     */
+    var pdfMarginCache = null;
+    function pdfMargins() {
+      var dr = viewer();
+      var f = dr && dr.file;
+      if (!f || !f.pages || !f.pages.length || typeof f.getPage !== 'function') return null;
+      if (pdfMarginCache && pdfMarginCache.n === f.pages.length) return pdfMarginCache.m;
+      var minL = 1;
+      var maxR = 0;
+      var n = f.pages.length;
+      var idx = [];
+      for (var i = 0; i < Math.min(n, 4); i++) idx.push(i);
+      if (n > 4) idx.push(Math.floor(n / 2), n - 1);
+      for (var k = 0; k < idx.length; k++) {
+        try {
+          var pg = f.pages[idx[k]];
+          var w = 240;
+          var h = Math.max(1, Math.round((w * pg.H) / pg.W));
+          var c = f.getPage(idx[k], w, h, true, 0xffffff);
+          if (!c || !c.getContext) continue;
+          var data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          var cw = c.width;
+          var ch = c.height;
+          var colInk = new Uint16Array(cw);
+          for (var y = 0; y < ch; y++) {
+            for (var x = 0; x < cw; x++) {
+              var o = (y * cw + x) * 4;
+              if (data[o] < 230 || data[o + 1] < 230 || data[o + 2] < 230) colInk[x]++;
+            }
+          }
+          // einzelne Staubpunkte (Scans) ignorieren
+          var need = Math.max(1, Math.round(ch * 0.004));
+          var l = -1;
+          var r = -1;
+          for (x = 0; x < cw; x++) if (colInk[x] >= need) { l = x; break; }
+          for (x = cw - 1; x >= 0; x--) if (colInk[x] >= need) { r = x; break; }
+          if (l < 0 || r <= l) continue;
+          minL = Math.min(minL, l / cw);
+          maxR = Math.max(maxR, (r + 1) / cw);
+        } catch (e) {}
+      }
+      var m = null;
+      if (maxR > minL) {
+        var air = 0.012;
+        var L = Math.max(0, minL - air);
+        var R = Math.max(0, 1 - maxR - air);
+        if (1 - L - R > 0.2) m = { w: 1, l: L, r: R };
+      }
+      pdfMarginCache = { n: n, m: m };
+      return m;
     }
 
     function sectionMargins() {
+      if (kind === 'pdf') return pdfMargins();
       try {
         var sp = editor().asc_GetSectionProps();
         var w = sp.get_W();
@@ -1070,6 +1163,17 @@
     function alignText() {
       var m = sectionMargins();
       var apis = scrollApis();
+      if (kind === 'pdf') {
+        try {
+          var dr = viewer();
+          var pg = dr && dr.drawingPages && dr.drawingPages[dr.startVisiblePage || 0];
+          if (!m || !pg || !apis.h) return;
+          // linke Kante des Inhalts an den linken Bildrand
+          var off = pg.X - (dr.scrollX || 0) + m.l * pg.W;
+          if (Math.abs(off) > 0.5) apis.h.scrollByX(off);
+        } catch (e) {}
+        return;
+      }
       try {
         var d = editor().WordControl.m_oDrawingDocument;
         var page = d.m_arrPages[d.m_lDrawingFirst];
@@ -1082,7 +1186,7 @@
     }
 
     function setTextFit(on) {
-      if (kind !== 'word') return false;
+      if (!textFitKind) return false;
       if (on && readerOn()) return false; // in der Mobilansicht gibt es keine Ränder
       var z = on ? textFitZoom() : null;
       if (on && !z) return false;
@@ -1095,14 +1199,28 @@
         var atTop = false;
         try {
           var v0 = scrollApis().v;
-          var p0 = editor().WordControl.m_oDrawingDocument.m_arrPages[0].drawingPage;
-          atTop = !!v0 && p0.top > -2;
+          if (kind === 'pdf') {
+            var dp0 = viewer().drawingPages[0];
+            atTop = !!v0 && (viewer().scrollY || 0) <= (dp0 ? dp0.Y : 0) + 2;
+          } else {
+            var p0 = editor().WordControl.m_oDrawingDocument.m_arrPages[0].drawingPage;
+            atTop = !!v0 && p0.top > -2;
+          }
         } catch (e) {}
         var toTop = function () {
           if (!atTop) return;
           try {
             var v = scrollApis().v;
-            if (v && v.scrollVCurrentY) v.scrollByY(-v.scrollVCurrentY);
+            if (kind === 'pdf') {
+              // Seitenanfang direkt unter die Leiste (ohne den Abstand über der ersten Seite)
+              var dv = viewer();
+              var fy = dv.drawingPages[0] ? dv.drawingPages[0].Y : 0;
+              var py = dv.scrollY || 0;
+              if (v && Math.abs(py - fy) > 0.5) v.scrollByY(fy - py);
+              return;
+            }
+            var cy = v && v.scrollVCurrentY;
+            if (v && cy) v.scrollByY(-cy);
           } catch (e) {}
           hideTopGap();
         };
@@ -1126,10 +1244,23 @@
 
     /** Schaltfläche „An Text anpassen“ im Reiter Ansicht (neben „An Breite anpassen“). */
     function ensureTextFitButton() {
-      if (kind !== 'word' || document.getElementById('slot-btn-officedrax-textfit')) return;
-      // direkt hinter der Gruppe „Seite anpassen / An Breite anpassen“ (= vor „Auf 100 % zoomen“)
-      var zoom100 = document.getElementById('slot-btn-zoom-100');
-      var group = zoom100 && zoom100.closest('.group');
+      if (!textFitKind || document.getElementById('slot-btn-officedrax-textfit')) return;
+      // Word: direkt hinter der Gruppe „Seite anpassen / An Breite anpassen“ (= vor „Auf 100 % zoomen“);
+      // PDF: hinter der Gruppe mit Zoom, „Seite anpassen“ und „Breite anpassen“
+      var group;
+      var before;
+      if (kind === 'pdf') {
+        var zf = document.querySelector('.panel[data-tab="view"] .slot-field-zoom');
+        group = zf && zf.closest('.group');
+        // die Gruppe „Seite anpassen / Breite anpassen“ folgt direkt auf das Zoomfeld
+        var fitGroup = group && group.nextElementSibling;
+        if (fitGroup && fitGroup.classList.contains('group')) group = fitGroup;
+        before = group && group.nextSibling;
+      } else {
+        var zoom100 = document.getElementById('slot-btn-zoom-100');
+        group = zoom100 && zoom100.closest('.group');
+        before = group;
+      }
       if (!group || !group.parentNode) return;
       var g = document.createElement('div');
       g.className = 'group small';
@@ -1140,7 +1271,7 @@
         '<rect x="2.5" y="2.5" width="15" height="15" rx="1"/>' +
         '<path d="M6 7h8M6 10h8M6 13h6"/><path d="M2.5 10H0.8M19.2 10h-1.7"/></svg>' +
         '<span class="caption">An Text anpassen</span></button></span>';
-      group.parentNode.insertBefore(g, group);
+      group.parentNode.insertBefore(g, before);
       g.querySelector('button').addEventListener('click', function (e) {
         e.preventDefault();
         setTextFit(!textFit);
@@ -1148,6 +1279,10 @@
           localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
         } catch (e2) {}
       });
+      if (kind !== 'word') {
+        updateTextFitButton();
+        return;
+      }
       // „Mobilansicht“ gleich dahinter (Text an die Bildschirmbreite umbrochen)
       var m = document.createElement('div');
       m.className = 'group small';
@@ -1769,7 +1904,7 @@
         var z = getZoom();
         var widthChanged = lastFit && Math.abs(fit - lastFit) > 0.3;
         lastFit = fit;
-        if (kind === 'word') {
+        if (kind === 'word' || kind === 'pdf') {
           ensureTextFitButton();
           updateTextFitButton();
           if (!state && !fling) hideTopGap();
@@ -1861,14 +1996,16 @@
     try {
       s.toolbarPad = getComputedStyle(document.getElementById('toolbar')).paddingLeft;
     } catch (e) {}
-    if (kind === 'word') {
-      s.mobileView = readerOn();
+    if (kind === 'word' || kind === 'pdf') {
       var tt = window.__officedraxTouch;
       s.textFit = !!(tt && tt.textFit && tt.textFit());
       s.textFitZoom = tt && tt.textFitZoom ? tt.textFitZoom() : null;
       s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
-      s.mobileButton = !!document.getElementById('slot-btn-officedrax-mobile');
       s.pageInfo = pageInfo.shown ? pageInfo.current + '/' + pageInfo.count : null;
+    }
+    if (kind === 'word') {
+      s.mobileView = readerOn();
+      s.mobileButton = !!document.getElementById('slot-btn-officedrax-mobile');
     }
     if (kind === 'pdf') {
       var eb = document.getElementById('slot-btn-tb-edit-mode');

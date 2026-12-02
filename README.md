@@ -42,12 +42,14 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   die Werkzeugleiste darunter nutzt die volle Breite
 - **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz
   (dieselbe Taste oder „Zurück“ beendet es)
-- **Seitenanzeige** in Word: kleine, halbtransparente Pille unten rechts („3 / 12“)
+- **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“)
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
 
 ### PDF
-- Lesen auf voller Breite mit denselben Gesten
+- Lesen mit denselben Gesten; standardmäßig **an den Text angepasst** – die leeren Ränder der
+  Seiten liegen außerhalb des Bildes (Schalter im Reiter Anzeigen, klappt auch bei Scans)
+- **Seitenanzeige** unten rechts („2 / 7“)
 - **Markieren:** Textmarker, Unterstreichen, Durchstreichen
 - **Zeichnen:** drei Stifte und Radierer – solange ein Stift aktiv ist, zeichnet ein Finger
 - Kommentare, Textkommentare, Stempel und „PDF bearbeiten“ (Text, Bilder, Formen, Schwärzen) – im Reiter Startseite
