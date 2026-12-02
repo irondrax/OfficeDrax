@@ -156,9 +156,9 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi
   if [ "$TAG" = WORD-fixture ]; then
-    # Ins Dokument tippen (zweimal: Cursor setzen, Tastatur öffnen) – die Tastatur verbindet sich;
+    # Einmal ins Dokument tippen – schon das erste Tippen muss die Tastatur verbinden;
     # deren automatische Großschreibung muss aus sein.
-    adb shell input tap 540 1500; sleep 1; adb shell input tap 540 1500; sleep 4
+    adb shell input tap 540 1500; sleep 4
     adb logcat -d -s OfficeDraxJS:* OfficeDraxIme:* | grep -E '\[kbd\]|showKeyboard' | tail -12
     adb exec-out screencap -p > "$OUT/$TAG-keyboard.png"
     adb shell dumpsys input_method | grep -iE "inputType|mServedView|mInputShown|imeOptions" | head -8
@@ -172,7 +172,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     # 0x1000/0x2000/0x4000 = automatische Großschreibung (Zeichen/Wörter/Sätze)
     itype=$(echo "$ime" | sed -n 's/.*inputType=0x\([0-9a-f]*\).*/\1/p')
     # Im Emulator ist oft keine Bildschirmtastatur aktiv – dann nur Hinweis, kein Fehler.
-    if [ -z "$itype" ]; then echo "HINWEIS: keine Bildschirmtastatur im Emulator verbunden ($TAG)"
+    if [ -z "$itype" ]; then echo "Tastatur verbindet sich nach dem Tippen nicht ($TAG)"; status=1
     elif [ $(( 0x$itype & 0x7000 )) -ne 0 ]; then echo "Großschreibung der Tastatur noch an ($TAG)"; status=1; fi
   fi
   if [ "$MODE" = pages ]; then
