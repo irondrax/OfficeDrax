@@ -43,7 +43,10 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   die Werkzeugleiste darunter nutzt die volle Breite
 - **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz
   (dieselbe Taste oder „Zurück“ beendet es)
-- **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“)
+- **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“) –
+  antippen öffnet „Gehe zu Seite“
+- **Schnellscroll-Griff** am rechten Rand bei langen Dokumenten: beim Scrollen erscheint ein Griff,
+  den man zieht, um schnell durch viele Seiten zu fahren; die Seitenanzeige zeigt dabei die Zielseite
 - Die Tastatur erscheint nur, wenn ins Dokument getippt wird – Scrollen öffnet sie nie, und wer
   einen Bildlauf mit dem Finger anhält, setzt dabei keinen Cursor; Satzanfänge schreibt der Editor groß
   (auch mit SwiftKey und der Samsung-Tastatur kein Großschreiben jedes Wortes)
