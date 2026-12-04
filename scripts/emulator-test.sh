@@ -151,6 +151,8 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     fi
     # Rückgängig/Wiederholen sitzen in der Titelleiste der App, nicht mehr in der Werkzeugleiste
     if echo "$log" | grep "state-after" | grep -q 'undoInToolbar\\":true'; then echo "Rückgängig noch in der Werkzeugleiste ($TAG)"; status=1; fi
+    # Werkzeugleiste darf unten nicht abgeschnitten sein
+    if echo "$log" | grep "state-after" | grep -q 'headerClipped\\":true'; then echo "Werkzeugleiste unten abgeschnitten ($TAG)"; status=1; fi
     # Suchen und Ersetzen: Knopf neben der Lupe (Word, Excel, PowerPoint)
     if [ "$KIND" != PDF ] && ! echo "$log" | grep "state-after" | grep -q 'replaceButton\\":true'; then echo "Knopf „Ersetzen“ fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi

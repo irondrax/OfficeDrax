@@ -211,7 +211,7 @@
     // Werkzeugleiste: Unterkante rund, flacher Schatten, weniger Innenabstand
     '#toolbar { z-index: 5 !important; background: transparent !important; }',
     '.toolbar { background: transparent !important; }',
-    '.toolbar .box-tabs, .toolbar .tabs { background-color: var(--toolbar-header-document, #2B579A) !important; }',
+    '.toolbar .box-tabs, .toolbar .box-tabs .extra, .toolbar .tabs { background-color: ' + (design.header || 'var(--toolbar-header-document, #2B579A)') + ' !important; }',
     '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 2px 6px rgba(0,0,0,.16) !important; }',
     '.toolbar .box-controls:before { display: none !important; }',
     'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
@@ -322,7 +322,10 @@
       // Höhe der Zeilen: die der Engine (je nach Design 66 bzw. 84 px) um 10 px kürzen
       document.body.style.removeProperty('--toolbar-height-controls');
       var base = parseInt(getComputedStyle(document.body).getPropertyValue('--toolbar-height-controls'), 10) || 66;
-      var ctl = base - 10;
+      // nur so weit kürzen, wie der Inhalt (Werkzeugzeilen) wirklich Platz braucht
+      var panel = document.querySelector('.toolbar .box-panels .panel.active') || document.querySelector('.toolbar .box-controls .panel.active');
+      var need = panel && panel.offsetHeight > 20 ? panel.offsetHeight + 12 : base;
+      var ctl = Math.max(Math.min(base, need), Math.min(base, 48));
       document.body.style.setProperty('--toolbar-height-controls', ctl + 'px', 'important');
       var tabs = document.querySelector('.toolbar .box-tabs');
       var h = (tabs && tabs.offsetHeight ? tabs.offsetHeight : 32) + ctl;
@@ -2575,6 +2578,13 @@
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
     s.history = historyState.undo + ',' + historyState.redo;
     s.undoInToolbar = visible('#slot-btn-undo');
+    try {
+      var pn = document.querySelector('.toolbar .box-panels .panel.active');
+      var bc = document.querySelector('.toolbar .box-controls');
+      var tbr = document.getElementById('toolbar');
+      s.headerClipped = !!(pn && bc && tbr && !document.querySelector('.toolbar.folded') &&
+        pn.getBoundingClientRect().bottom > tbr.getBoundingClientRect().bottom + 1);
+    } catch (e) {}
     var rb = document.querySelector('#slot-btn-replace button');
     s.replaceButton = !!(rb && rb.__officedraxReplace);
     try {
