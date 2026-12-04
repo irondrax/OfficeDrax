@@ -201,6 +201,23 @@
     '#toolbar, #toolbar.layout-item { padding-left: 0 !important; padding-right: 0 !important; }',
     '.toolbar .box-controls, .toolbar .box-controls:before { border-radius: 0 !important; margin-left: 0 !important;',
     '  margin-right: 0 !important; }',
+    // ---- Optik: kompakt, rund, ruhig --------------------------------------------------------
+    // Reiter als Pillen statt Karteikarten
+    '.toolbar .tabs li.active { background: transparent !important; box-shadow: none !important; }',
+    '.toolbar .tabs li > a { border-radius: 16px !important; }',
+    '.toolbar .tabs li:before, .toolbar .tabs li:after, .toolbar .tabs li > a:before, .toolbar .tabs li > a:after { display: none !important; }',
+    '.toolbar .tabs li.active > a, .toolbar .tabs li:hover { border-bottom: 0 !important; box-shadow: none !important; }',
+    '.toolbar .tabs li.active > a { background: rgba(255,255,255,.24) !important; color: #fff !important; font-weight: 600 !important; }',
+    // Werkzeugleiste: Unterkante rund, flacher Schatten, weniger Innenabstand
+    '#toolbar { z-index: 5 !important; background: transparent !important; }',
+    '.toolbar { background: transparent !important; }',
+    '.toolbar .box-tabs, .toolbar .tabs { background-color: var(--toolbar-header-document, #2B579A) !important; }',
+    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 2px 6px rgba(0,0,0,.16) !important; }',
+    '.toolbar .box-controls:before { display: none !important; }',
+    'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
+    // eingeklappt: nur die Reiterleiste – sie bekommt die runde Unterkante
+    '.toolbar.folded:not(.expanded) .tabs { border-radius: 0 0 22px 22px !important; }',
+    '.toolbar.folded.expanded .tabs { border-radius: 0 !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
     '#viewport-vbox-layout > .layout-item.middle { padding-top: 0 !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
@@ -290,6 +307,39 @@
     } catch (e) {}
   }
 
+  /**
+   * Werkzeugleiste der Engine kompakter: 56 statt 66 px für die Zeilen (Variable per CSS, Höhe des
+   * Layout-Elements und Beginn der Dokumentfläche hier). Die Engine setzt die Höhe bei Größen-
+   * änderungen zurück, deshalb wird sie regelmäßig neu gesetzt.
+   */
+  var headerFullH = 0;
+  function applyHeaderHeight() {
+    try {
+      var t = document.getElementById('toolbar');
+      var mid = document.querySelector('.layout-item.middle');
+      var bar = document.querySelector('.toolbar');
+      if (!t || !mid || !bar || bar.classList.contains('folded')) return;
+      // Höhe der Zeilen: die der Engine (je nach Design 66 bzw. 84 px) um 10 px kürzen
+      document.body.style.removeProperty('--toolbar-height-controls');
+      var base = parseInt(getComputedStyle(document.body).getPropertyValue('--toolbar-height-controls'), 10) || 66;
+      var ctl = base - 10;
+      document.body.style.setProperty('--toolbar-height-controls', ctl + 'px', 'important');
+      var tabs = document.querySelector('.toolbar .box-tabs');
+      var h = (tabs && tabs.offsetHeight ? tabs.offsetHeight : 32) + ctl;
+      headerFullH = h;
+      if (t.style.height === h + 'px' && mid.style.top === h + 'px') return;
+      var sb = document.getElementById('statusbar');
+      var sh = sb && sb.offsetHeight > 0 ? sb.offsetHeight : 0;
+      var total = t.parentElement.getBoundingClientRect().height;
+      t.style.height = h + 'px';
+      mid.style.top = h + 'px';
+      mid.style.height = total - h - sh + 'px';
+      var a = window.Asc && Asc.editor;
+      if (a && a.WordControl && a.WordControl.OnResize) a.WordControl.OnResize(true);
+      else window.dispatchEvent(new Event('resize'));
+    } catch (e) {}
+  }
+
   // Oberfläche (hell/dunkel …) wie in der App gewählt – auch wenn der Editor dem System folgen will.
   function ensureTheme() {
     if (!design.theme) return;
@@ -362,6 +412,7 @@
       if (fontSize && fontSize.getAttribute('inputmode') !== 'decimal') fontSize.setAttribute('inputmode', 'decimal');
       ensureTheme();
       ensureAutoCorrect();
+      applyHeaderHeight();
       if (kind === 'pdf') pdfEditButtonOnce();
       if (kind === 'word') ensureMobileView();
     }
@@ -1433,7 +1484,7 @@
         var t = document.getElementById('toolbar');
         var mid = document.querySelector('.layout-item.middle');
         if (!t || !mid) return;
-        if (!ahFullH) ahFullH = parseInt(t.style.height, 10) || t.offsetHeight;
+        if (!ahFullH) ahFullH = headerFullH || parseInt(t.style.height, 10) || t.offsetHeight;
         var tabs = document.querySelector('.toolbar .box-tabs');
         var h = folded ? (tabs && tabs.offsetHeight) || 32 : ahFullH;
         var sb = document.getElementById('statusbar');
