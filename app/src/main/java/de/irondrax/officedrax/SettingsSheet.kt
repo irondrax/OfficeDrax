@@ -22,7 +22,6 @@ class SettingsSheet(
     private val actions: Actions,
 ) {
     interface Actions {
-        fun openSearch()
         fun openDesign()
         fun openUpdates()
         fun openDefaultApps()
@@ -83,13 +82,6 @@ class SettingsSheet(
             item.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             trailing?.let { item.addView(it) }
             root.addView(item)
-        }
-
-        // ---- Dokumente
-        header(R.string.settings_section_docs)
-        row(R.string.settings_search, null) {
-            dialog.dismiss()
-            actions.openSearch()
         }
 
         // ---- Darstellung

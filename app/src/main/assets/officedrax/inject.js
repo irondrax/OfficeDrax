@@ -194,6 +194,8 @@
     '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
     '#slot-btn-select-all, #slot-btn-selectall, #slot-btn-hand-tool, #slot-btn-select-tool,',
     '#slot-btn-undo, #slot-btn-redo { display: none !important; }',
+    // Suche im Dokument: Menü ⋮ der App statt Lupe in der Reiterleiste
+    '#slot-btn-search { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; opacity: 0 !important; pointer-events: none !important; }',
     // Werkzeugleiste immer auf voller Breite und ohne abgerundete „Karte“ (moderne Themes wie
     // Nacht rücken sie sonst ein – dann ist sie links und rechts abgeschnitten).
     '#toolbar, #toolbar.layout-item { padding-left: 0 !important; padding-right: 0 !important; }',
@@ -889,30 +891,40 @@
       } catch (e) {}
     }
     window.__officedraxReplace = { open: openDlg, close: closeDlg };
-    // Knopf neben der Lupe (die Reiterleiste wird vom Editor mehrfach neu aufgebaut)
+    // Der vorhandene „Ersetzen“-Knopf im Reiter Startseite öffnet bei der Engine eine linke Leiste, die
+    // es hier nicht gibt – er öffnet stattdessen diesen Dialog und bekommt eine Beschriftung.
     setInterval(function () {
-      var lupe = document.getElementById('slot-btn-search');
-      if (!lupe || document.getElementById('officedrax-replace-btn')) return;
-      var host = lupe.parentNode;
-      if (!host) return;
-      var b = document.createElement('button');
-      b.id = 'officedrax-replace-btn';
-      b.type = 'button';
-      b.setAttribute('aria-label', 'Suchen und Ersetzen');
-      b.title = 'Ersetzen';
-      b.style.cssText =
-        'width:36px;height:36px;border:0;background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center;' +
-        'vertical-align:top;padding:0;margin-right:2px;';
-      b.innerHTML =
-        '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>';
-      b.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        openDlg();
-      });
-      host.insertBefore(b, lupe);
+      var slot = document.getElementById('slot-btn-replace');
+      var button = slot && slot.querySelector('button');
+      if (!button || button.__officedraxReplace) return;
+      button.__officedraxReplace = true;
+      button.addEventListener(
+        'click',
+        function (e) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          openDlg();
+        },
+        true,
+      );
+      button.setAttribute('aria-label', 'Ersetzen');
+      if (!button.querySelector('.officedrax-caption')) {
+        var cap = document.createElement('span');
+        cap.className = 'officedrax-caption';
+        cap.textContent = 'Ersetzen';
+        cap.style.cssText = 'margin-left:4px;font-size:12px;vertical-align:middle;';
+        button.appendChild(cap);
+        button.style.width = 'auto';
+        button.style.paddingRight = '8px';
+        slot.style.width = 'auto';
+      }
     }, 800);
+    // Menü ⋮ der App: Suche im Dokument (die Lupe in der Reiterleiste entfällt)
+    window.__officedraxFind = function () {
+      var slot = document.getElementById('slot-btn-search');
+      var button = slot && (slot.querySelector('button') || slot);
+      if (button) button.click();
+    };
   }
 
   /**
@@ -2512,7 +2524,8 @@
     s.snapshot = !!(window.__officedraxTouch && window.__officedraxTouch.snapshotActive());
     s.history = historyState.undo + ',' + historyState.redo;
     s.undoInToolbar = visible('#slot-btn-undo');
-    s.replaceButton = !!document.getElementById('officedrax-replace-btn');
+    var rb = document.querySelector('#slot-btn-replace button');
+    s.replaceButton = !!(rb && rb.__officedraxReplace);
     try {
       s.toolbarPad = getComputedStyle(document.getElementById('toolbar')).paddingLeft;
     } catch (e) {}

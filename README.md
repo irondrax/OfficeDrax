@@ -43,8 +43,9 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   die Werkzeugleiste darunter nutzt die volle Breite
 - **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz
   (dieselbe Taste oder „Zurück“ beendet es)
-- **Suchen und Ersetzen** (Word, Excel, PowerPoint): Knopf neben der Lupe, Dialog mit „Suchen“,
-  „Ersetzen“ und „Alle ersetzen“, wahlweise mit Groß-/Kleinschreibung und ganzen Wörtern
+- **Ersetzen** (Word, Excel, PowerPoint): Werkzeug im Reiter Startseite mit Dialog „Suchen“,
+  „Ersetzen“ und „Alle ersetzen“, wahlweise mit Groß-/Kleinschreibung und ganzen Wörtern;
+  die Suche im Dokument steht im Menü ⋮ („Im Dokument suchen“)
 - Option **Werkzeugleiste beim Scrollen einklappen** (Einstellungen): nach unten scrollen blendet sie
   aus, nach oben wieder ein – das Dokument nutzt dann die ganze Höhe
 - **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“) –
@@ -77,8 +78,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 ### Und außerdem
 - **Standard-App** für Office-, PDF- und Pages-Dateien – OfficeDrax erscheint auch dann unter
   „Öffnen mit“, wenn eine App nur einen allgemeinen Dateityp meldet (z. B. Mail-Anhänge)
-- **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite, dort auch „Dokumente durchsuchen“
-  (filtert „Zuletzt verwendet“ nach dem Namen)
+- **Einstellungen** gesammelt hinter dem Zahnrad auf der Startseite; das Suchfeld auf der Startseite
+  filtert „Zuletzt verwendet“ beim Tippen nach dem Namen
 - **Design:** immer in den Office-Farben (Word blau, Excel grün, PowerPoint orange, PDF rot);
   Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System – die Dokumentseiten
   bleiben immer weiß und originalgetreu

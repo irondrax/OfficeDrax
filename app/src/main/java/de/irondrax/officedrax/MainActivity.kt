@@ -117,6 +117,26 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
+        // Suche in „Zuletzt verwendet“ (Name enthält …), filtert beim Tippen
+        val searchField = findViewById<android.widget.EditText>(R.id.searchField)
+        val searchClear = findViewById<View>(R.id.searchClear)
+        searchField.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                nameQuery = s?.toString()?.trim().orEmpty()
+                searchClear.visibility = if (nameQuery.isEmpty()) View.GONE else View.VISIBLE
+                refresh()
+            }
+        })
+        searchField.setOnEditorActionListener { v, _, _ ->
+            v.clearFocus()
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .hideSoftInputFromWindow(v.windowToken, 0)
+            true
+        }
+        searchClear.setOnClickListener { searchField.setText("") }
+
         setupNewCard(R.id.newWord, DocKind.WORD)
         setupNewCard(R.id.newCell, DocKind.CELL)
         setupNewCard(R.id.newSlide, DocKind.SLIDE)
@@ -359,8 +379,6 @@ class MainActivity : AppCompatActivity() {
         val items = recents.list()
             .filter { filter == null || Formats.kindOf(it.name) == filter }
             .filter { nameQuery.isBlank() || it.name.contains(nameQuery, ignoreCase = true) }
-        findViewById<TextView>(R.id.recentTitle).text =
-            if (nameQuery.isBlank()) getString(R.string.home_recent) else getString(R.string.home_recent) + " · „" + nameQuery + "“"
         adapter.submit(items)
         emptyText.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -420,7 +438,6 @@ class MainActivity : AppCompatActivity() {
     /** Einstellungen: alles an einem Ort (Design, Mobilansicht, Updates, Standard-App …). */
     private fun showSettings() {
         SettingsSheet(this, prefs, updater, object : SettingsSheet.Actions {
-            override fun openSearch() = showSearch()
             override fun openDesign() = showDesign()
             override fun openUpdates() = showUpdates()
             override fun openDefaultApps() = showDefaultApps()
@@ -430,43 +447,6 @@ class MainActivity : AppCompatActivity() {
             }
             override fun openAbout() = showAbout()
         }).show()
-    }
-
-    /** Suche in „Zuletzt verwendet“ (Name enthält …); „Zurücksetzen“ zeigt wieder alle. */
-    private fun showSearch() {
-        val field = com.google.android.material.textfield.TextInputEditText(this).apply {
-            setText(nameQuery)
-            setSelection(text?.length ?: 0)
-            hint = getString(R.string.search_hint)
-            isSingleLine = true
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        }
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val box = android.widget.FrameLayout(this).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(field)
-        }
-        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.search_title)
-            .setView(box)
-            .setPositiveButton(R.string.search_apply) { _, _ ->
-                nameQuery = field.text?.toString()?.trim().orEmpty()
-                refresh()
-            }
-            .setNeutralButton(R.string.search_reset) { _, _ ->
-                nameQuery = ""
-                refresh()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        field.setOnEditorActionListener { _, _, _ ->
-            nameQuery = field.text?.toString()?.trim().orEmpty()
-            refresh()
-            dialog.dismiss()
-            true
-        }
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dialog.show()
     }
 
     private fun showDesign() {

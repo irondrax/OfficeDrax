@@ -882,6 +882,7 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
+            R.id.action_find -> if (opened) sendCommand(JSONObject().put("cmd", "find"))
             R.id.action_undo -> if (opened) sendCommand(JSONObject().put("cmd", "undo"))
             R.id.action_redo -> if (opened) sendCommand(JSONObject().put("cmd", "redo"))
             R.id.action_read_mode -> if (opened) {
