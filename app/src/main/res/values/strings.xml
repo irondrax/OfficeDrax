@@ -20,6 +20,7 @@
     <string name="kind_cell_hint">Excel · XLSX</string>
     <string name="kind_slide_hint">PowerPoint · PPTX</string>
     <string name="kind_pdf">PDF</string>
+    <string name="kind_pdf_short">PDF</string>
     <string name="kind_pdf_hint">PDF · Kommentieren, Zeichnen, Unterschreiben</string>
 
     <string name="menu_settings">Design</string>

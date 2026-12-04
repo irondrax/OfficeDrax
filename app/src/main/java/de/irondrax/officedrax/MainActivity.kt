@@ -109,7 +109,16 @@ class MainActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
-        Design.paintBar(findViewById(R.id.appBar), Design.barColor(this, prefs, null))
+        val header = findViewById<View>(R.id.appBar)
+        Design.paintBar(header, Design.barColor(this, prefs, null))
+        // Unterkante der Kopfzeile abgerundet
+        val radius = 24 * resources.displayMetrics.density
+        header.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, -radius.toInt(), view.width, view.height, radius)
+            }
+        }
+        header.clipToOutline = true
         toolbar.title = wordmark()
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
@@ -140,10 +149,20 @@ class MainActivity : AppCompatActivity() {
         setupNewCard(R.id.newWord, DocKind.WORD)
         setupNewCard(R.id.newCell, DocKind.CELL)
         setupNewCard(R.id.newSlide, DocKind.SLIDE)
+        setupNewCard(R.id.newPdf, DocKind.PDF)
 
         emptyText = findViewById(R.id.emptyText)
         adapter = RecentAdapter()
         findViewById<RecyclerView>(R.id.recentList).apply {
+            addItemDecoration(
+                com.google.android.material.divider.MaterialDividerItemDecoration(
+                    this@MainActivity, com.google.android.material.divider.MaterialDividerItemDecoration.VERTICAL,
+                ).apply {
+                    isLastItemDecorated = false
+                    dividerInsetStart = (76 * resources.displayMetrics.density).toInt()
+                    dividerInsetEnd = (16 * resources.displayMetrics.density).toInt()
+                },
+            )
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = this@MainActivity.adapter
         }
@@ -343,12 +362,13 @@ class MainActivity : AppCompatActivity() {
             android.util.TypedValue.COMPLEX_UNIT_SP, 22f * 0.72f, resources.displayMetrics,
         )
         val gap = (1.5f * resources.displayMetrics.density).toInt()
-        fun span(res: Int, ratio: Float): android.text.style.ImageSpan {
+        // „f“ ragt rechts über sein Feld hinaus: nach dem O und vor dem D etwas mehr Luft
+        fun span(res: Int, ratio: Float, left: Int = gap, right: Int = gap): android.text.style.ImageSpan {
             val d = ContextCompat.getDrawable(this, res)!!.mutate()
             val h = capH.toInt()
             val w = (capH * ratio).toInt()
-            val inset = android.graphics.drawable.InsetDrawable(d, gap, 0, gap, 0)
-            inset.setBounds(0, 0, w + 2 * gap, h)
+            val inset = android.graphics.drawable.InsetDrawable(d, left, 0, right, 0)
+            inset.setBounds(0, 0, w + left + right, h)
             return android.text.style.ImageSpan(inset, android.text.style.ImageSpan.ALIGN_BASELINE)
         }
         // Logo, Lücke, dann „OfficeDrax“ – alles auf derselben Grundlinie
@@ -359,20 +379,23 @@ class MainActivity : AppCompatActivity() {
         val logoInset = android.graphics.drawable.InsetDrawable(logo, 0, 0, rightGap, 0)
         logoInset.setBounds(0, 0, logoW + rightGap, capH.toInt())
         out.setSpan(android.text.style.ImageSpan(logoInset, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        out.setSpan(span(R.drawable.ic_wordmark_o, 1f), 1, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f), 7, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_o, 1f, right = gap * 2 + 2), 1, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f, left = gap * 3), 7, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return out
     }
 
     private fun setupNewCard(id: Int, kind: DocKind) {
         val card = findViewById<View>(id)
-        (card as? com.google.android.material.card.MaterialCardView)?.setCardBackgroundColor(tint(kind, 0.10f))
         card.findViewById<ImageView>(R.id.newIcon).setImageResource(kind.icon)
-        card.findViewById<ImageView>(R.id.newPlus).backgroundTintList =
-            ColorStateList.valueOf(ContextCompat.getColor(this, kind.color))
-        card.findViewById<TextView>(R.id.newLabel).setText(kind.label)
-        card.contentDescription = getString(R.string.home_new) + ": " + getString(kind.label)
-        card.setOnClickListener { startActivity(EditorActivity.newIntent(this, kind)) }
+        card.findViewById<TextView>(R.id.newLabel).setText(if (kind == DocKind.PDF) R.string.kind_pdf_short else kind.label)
+        if (kind == DocKind.PDF) {
+            // Ein leeres PDF gibt es nicht: die Kachel öffnet die Dateiauswahl für PDFs.
+            card.contentDescription = getString(R.string.home_open) + ": " + getString(kind.label)
+            card.setOnClickListener { openDocument.launch(arrayOf("application/pdf")) }
+        } else {
+            card.contentDescription = getString(R.string.home_new) + ": " + getString(kind.label)
+            card.setOnClickListener { startActivity(EditorActivity.newIntent(this, kind)) }
+        }
     }
 
     private fun refresh() {
