@@ -312,8 +312,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Schriftzug „OfficeDrax“ mit O und D wie im Logo: türkiser Ring und weißes Blatt-D statt
-     * normaler Buchstaben.
+     * Titel der Startseite: Logo und Schriftzug „OfficeDrax“ in einer Zeile (gleiche Grundlinie),
+     * O und D wie im Logo: türkiser Ring und weißes Blatt-D statt normaler Buchstaben.
      */
     private fun wordmark(): CharSequence {
         // Höhe der Großbuchstaben bei 22 sp (Titel der Leiste)
@@ -329,9 +329,16 @@ class MainActivity : AppCompatActivity() {
             inset.setBounds(0, 0, w + 2 * gap, h)
             return android.text.style.ImageSpan(inset, android.text.style.ImageSpan.ALIGN_BASELINE)
         }
-        val out = android.text.SpannableStringBuilder("OfficeDrax")
-        out.setSpan(span(R.drawable.ic_wordmark_o, 1f), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f), 6, 7, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        // Logo, Lücke, dann „OfficeDrax“ – alles auf derselben Grundlinie
+        val out = android.text.SpannableStringBuilder(" OfficeDrax")
+        val logo = ContextCompat.getDrawable(this, R.drawable.ic_logo_small)!!.mutate()
+        val logoW = (capH * 61.75f / 32.5f).toInt()
+        val rightGap = (10 * resources.displayMetrics.density).toInt()
+        val logoInset = android.graphics.drawable.InsetDrawable(logo, 0, 0, rightGap, 0)
+        logoInset.setBounds(0, 0, logoW + rightGap, capH.toInt())
+        out.setSpan(android.text.style.ImageSpan(logoInset, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_o, 1f), 1, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f), 7, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return out
     }
 
