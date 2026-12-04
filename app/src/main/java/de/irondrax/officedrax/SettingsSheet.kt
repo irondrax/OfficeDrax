@@ -22,6 +22,7 @@ class SettingsSheet(
     private val actions: Actions,
 ) {
     interface Actions {
+        fun openSearch()
         fun openDesign()
         fun openUpdates()
         fun openDefaultApps()
@@ -84,6 +85,13 @@ class SettingsSheet(
             root.addView(item)
         }
 
+        // ---- Dokumente
+        header(R.string.settings_section_docs)
+        row(R.string.settings_search, null) {
+            dialog.dismiss()
+            actions.openSearch()
+        }
+
         // ---- Darstellung
         header(R.string.settings_section_look)
         row(
@@ -99,6 +107,13 @@ class SettingsSheet(
         }
         row(R.string.settings_mobile_view, null, mobileSwitch) {
             mobileSwitch.toggle()
+        }
+        val autoHideSwitch = MaterialSwitch(ctx).apply {
+            isChecked = prefs.autoHideToolbar
+            setOnCheckedChangeListener { _, checked -> prefs.autoHideToolbar = checked }
+        }
+        row(R.string.settings_auto_hide, activity.getString(R.string.settings_auto_hide_hint), autoHideSwitch) {
+            autoHideSwitch.toggle()
         }
 
         // ---- App

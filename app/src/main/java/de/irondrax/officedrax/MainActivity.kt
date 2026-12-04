@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: RecentAdapter
     private lateinit var emptyText: TextView
     private var filter: DocKind? = null
+    /** Suchbegriff aus Einstellungen › Dokumente durchsuchen (leer = alle). */
+    private var nameQuery: String = ""
     private var webViewWarmed = false
     private var designSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
     private var reopenDesign = false
@@ -354,7 +356,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refresh() {
-        val items = recents.list().filter { filter == null || Formats.kindOf(it.name) == filter }
+        val items = recents.list()
+            .filter { filter == null || Formats.kindOf(it.name) == filter }
+            .filter { nameQuery.isBlank() || it.name.contains(nameQuery, ignoreCase = true) }
+        findViewById<TextView>(R.id.recentTitle).text =
+            if (nameQuery.isBlank()) getString(R.string.home_recent) else getString(R.string.home_recent) + " · „" + nameQuery + "“"
         adapter.submit(items)
         emptyText.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
@@ -414,6 +420,7 @@ class MainActivity : AppCompatActivity() {
     /** Einstellungen: alles an einem Ort (Design, Mobilansicht, Updates, Standard-App …). */
     private fun showSettings() {
         SettingsSheet(this, prefs, updater, object : SettingsSheet.Actions {
+            override fun openSearch() = showSearch()
             override fun openDesign() = showDesign()
             override fun openUpdates() = showUpdates()
             override fun openDefaultApps() = showDefaultApps()
@@ -423,6 +430,43 @@ class MainActivity : AppCompatActivity() {
             }
             override fun openAbout() = showAbout()
         }).show()
+    }
+
+    /** Suche in „Zuletzt verwendet“ (Name enthält …); „Zurücksetzen“ zeigt wieder alle. */
+    private fun showSearch() {
+        val field = com.google.android.material.textfield.TextInputEditText(this).apply {
+            setText(nameQuery)
+            setSelection(text?.length ?: 0)
+            hint = getString(R.string.search_hint)
+            isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val box = android.widget.FrameLayout(this).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(field)
+        }
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.search_title)
+            .setView(box)
+            .setPositiveButton(R.string.search_apply) { _, _ ->
+                nameQuery = field.text?.toString()?.trim().orEmpty()
+                refresh()
+            }
+            .setNeutralButton(R.string.search_reset) { _, _ ->
+                nameQuery = ""
+                refresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        field.setOnEditorActionListener { _, _, _ ->
+            nameQuery = field.text?.toString()?.trim().orEmpty()
+            refresh()
+            dialog.dismiss()
+            true
+        }
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.show()
     }
 
     private fun showDesign() {

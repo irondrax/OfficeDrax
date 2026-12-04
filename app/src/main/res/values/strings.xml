@@ -99,6 +99,14 @@
     <string name="settings_section_app">App</string>
     <string name="settings_design">Design</string>
     <string name="settings_mobile_view">Word in Mobilansicht öffnen</string>
+    <string name="settings_section_docs">Dokumente</string>
+    <string name="settings_search">Dokumente durchsuchen</string>
+    <string name="settings_auto_hide">Werkzeugleiste beim Scrollen einklappen</string>
+    <string name="settings_auto_hide_hint">Nach unten scrollen blendet sie aus, nach oben wieder ein.</string>
+    <string name="search_title">Dokumente durchsuchen</string>
+    <string name="search_hint">Name enthält …</string>
+    <string name="search_apply">Suchen</string>
+    <string name="search_reset">Zurücksetzen</string>
     <string name="settings_clear_recents">„Zuletzt verwendet“ leeren</string>
     <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
     <string name="action_fullscreen">Vollbild</string>

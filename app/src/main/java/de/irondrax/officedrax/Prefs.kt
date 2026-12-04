@@ -16,6 +16,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mobile_view", false)
         set(value) = sp.edit().putBoolean("mobile_view", value).apply()
 
+    /** Werkzeugleiste klappt beim Scrollen nach unten ein und beim Scrollen nach oben wieder aus. */
+    var autoHideToolbar: Boolean
+        get() = sp.getBoolean("auto_hide_toolbar", false)
+        set(value) = sp.edit().putBoolean("auto_hide_toolbar", value).apply()
+
     /** Hinweiskarte „Als Standard-App festlegen“ ausgeblendet. */
     var defaultCardDismissed: Boolean
         get() = sp.getBoolean("default_card_dismissed", false)
