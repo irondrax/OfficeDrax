@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
         Design.paintBar(findViewById(R.id.appBar), Design.barColor(this, prefs, null))
+        toolbar.title = wordmark()
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.action_settings) showSettings()
@@ -308,6 +309,30 @@ class MainActivity : AppCompatActivity() {
         )
         val k = ContextCompat.getColor(this, kind.color)
         return androidx.core.graphics.ColorUtils.blendARGB(surface, k, if (Design.isNight(this)) amount * 1.6f else amount)
+    }
+
+    /**
+     * Schriftzug „OfficeDrax“ mit O und D wie im Logo: türkiser Ring und weißes Blatt-D statt
+     * normaler Buchstaben.
+     */
+    private fun wordmark(): CharSequence {
+        // Höhe der Großbuchstaben bei 22 sp (Titel der Leiste)
+        val capH = android.util.TypedValue.applyDimension(
+            android.util.TypedValue.COMPLEX_UNIT_SP, 22f * 0.72f, resources.displayMetrics,
+        )
+        val gap = (1.5f * resources.displayMetrics.density).toInt()
+        fun span(res: Int, ratio: Float): android.text.style.ImageSpan {
+            val d = ContextCompat.getDrawable(this, res)!!.mutate()
+            val h = capH.toInt()
+            val w = (capH * ratio).toInt()
+            val inset = android.graphics.drawable.InsetDrawable(d, gap, 0, gap, 0)
+            inset.setBounds(0, 0, w + 2 * gap, h)
+            return android.text.style.ImageSpan(inset, android.text.style.ImageSpan.ALIGN_BASELINE)
+        }
+        val out = android.text.SpannableStringBuilder("OfficeDrax")
+        out.setSpan(span(R.drawable.ic_wordmark_o, 1f), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f), 6, 7, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
     }
 
     private fun setupNewCard(id: Int, kind: DocKind) {

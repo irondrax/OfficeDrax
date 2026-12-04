@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- „O“ im Schriftzug: derselbe Ring wie im Logo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32.5dp"
+    android:height="32.5dp"
+    android:viewportWidth="32.5"
+    android:viewportHeight="32.5">
+    <path
+        android:pathData="M3.25,16.25a13,13 0 1 0 26,0a13,13 0 1 0 -26,0z"
+        android:strokeColor="#22D3EE"
+        android:strokeWidth="6.5" />
+</vector>

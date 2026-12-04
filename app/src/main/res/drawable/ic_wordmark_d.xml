@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- „D“ im Schriftzug: dasselbe Blatt mit Textzeilen wie im Logo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="27dp"
+    android:height="32dp"
+    android:viewportWidth="27"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M3,0H11A16,16 0 0 1 11,32H3a3,3 0 0 1 -3,-3V3a3,3 0 0 1 3,-3zM7.2,8h11.6a1.7,1.7 0 0 1 0,3.4h-11.6a1.7,1.7 0 0 1 0,-3.4zM7.2,14.3h11.6a1.7,1.7 0 0 1 0,3.4h-11.6a1.7,1.7 0 0 1 0,-3.4zM7.2,20.6h5.6a1.7,1.7 0 0 1 0,3.4h-5.6a1.7,1.7 0 0 1 0,-3.4z" />
+</vector>
