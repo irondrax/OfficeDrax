@@ -15,13 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.DataInputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
@@ -30,7 +25,6 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import java.util.zip.GZIPInputStream
 
 /**
  * Sucht im GitHub-Repository nach neuen OfficeDrax-Versionen (Releases „v1.0.N“), lädt die APK
@@ -183,56 +177,7 @@ class Updater(private val context: Context) {
         }
     }
 
-    /** Neuestes Release mit APK (Entwürfe und Vorabversionen ausgenommen). */
-    private fun parse(arr: JSONArray): Release? {
-        var best: Release? = null
-        for (i in 0 until arr.length()) {
-            val r = arr.getJSONObject(i)
-            if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
-            val tag = r.optString("tag_name")
-            val m = TAG.matchEntire(tag) ?: continue
-            val code = m.groupValues[2].toIntOrNull() ?: continue
-            val asset = apk(r.optJSONArray("assets")) ?: continue
-            val patch = patch(r.optJSONArray("assets"))
-            if (best == null || code > best.versionCode) {
-                best = Release(
-                    versionCode = code,
-                    versionName = m.groupValues[1],
-                    title = r.optString("name").ifBlank { "OfficeDrax ${m.groupValues[1]}" },
-                    notes = r.optString("body"),
-                    apiAssetUrl = asset.optString("url"),
-                    size = asset.optLong("size"),
-                    pageUrl = r.optString("html_url"),
-                    patchUrl = patch?.optString("url")?.takeIf { it.isNotBlank() },
-                    patchSize = patch?.optLong("size") ?: 0,
-                )
-            }
-        }
-        return best
-    }
-
-    private fun apk(assets: JSONArray?): JSONObject? {
-        if (assets == null) return null
-        var fallback: JSONObject? = null
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            val name = a.optString("name")
-            if (name == "OfficeDrax.apk") return a
-            if (name.endsWith(".apk") && fallback == null) fallback = a
-        }
-        return fallback
-    }
-
-    /** Patch von genau der installierten Version: „OfficeDrax-delta-from-<versionCode>.odpatch“. */
-    private fun patch(assets: JSONArray?): JSONObject? {
-        if (assets == null) return null
-        val name = "OfficeDrax-delta-from-$currentVersionCode.odpatch"
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            if (a.optString("name") == name) return a
-        }
-        return null
-    }
+    private fun parse(arr: JSONArray): Release? = pickRelease(arr, currentVersionCode)
 
     // ------------------------------------------------------------------ Laden
 
@@ -317,68 +262,12 @@ class Updater(private val context: Context) {
         target: File,
         requireFrom: Int? = currentVersionCode,
         onProgress: (Long, Long) -> Unit,
-    ): String {
-        val corrupt = IOException(context.getString(R.string.update_err_corrupt))
-        val base = File(context.applicationInfo.sourceDir)
-        return DataInputStream(BufferedInputStream(GZIPInputStream(patch.inputStream(), 1 shl 16), 1 shl 16)).use { p ->
-            val magic = ByteArray(4)
-            p.readFully(magic)
-            if (String(magic, Charsets.US_ASCII) != "ODP1") throw corrupt
-            val head = ByteArray(p.readInt())
-            p.readFully(head)
-            val meta = JSONObject(String(head, Charsets.UTF_8))
-            if (requireFrom != null && meta.optInt("from") != requireFrom) throw corrupt
-            val size = meta.getLong("size")
-            val sha = meta.getString("sha256")
-            val md = MessageDigest.getInstance("SHA-256")
-            val buf = ByteArray(1 shl 20)
-            var written = 0L
-            var lastReport = 0L
-            RandomAccessFile(base, "r").use { old ->
-                BufferedOutputStream(FileOutputStream(target), 1 shl 20).use { out ->
-                    loop@ while (true) {
-                        when (p.readUnsignedByte()) {
-                            'C'.code -> {
-                                old.seek(p.readLong())
-                                var len = p.readLong()
-                                while (len > 0) {
-                                    val n = old.read(buf, 0, minOf(len, buf.size.toLong()).toInt())
-                                    if (n < 0) throw corrupt
-                                    out.write(buf, 0, n)
-                                    md.update(buf, 0, n)
-                                    len -= n
-                                    written += n
-                                }
-                            }
-                            'L'.code -> {
-                                var len = p.readLong()
-                                while (len > 0) {
-                                    val n = p.read(buf, 0, minOf(len, buf.size.toLong()).toInt())
-                                    if (n < 0) throw corrupt
-                                    out.write(buf, 0, n)
-                                    md.update(buf, 0, n)
-                                    len -= n
-                                    written += n
-                                }
-                            }
-                            'E'.code -> break@loop
-                            else -> throw corrupt
-                        }
-                        if (written - lastReport > 4L * 1024 * 1024) {
-                            lastReport = written
-                            onProgress(written, size)
-                        }
-                    }
-                }
-            }
-            onProgress(written, size)
-            val got = md.digest().joinToString("") { "%02x".format(it) }
-            if (written != size || got != sha) {
-                target.delete()
-                throw corrupt
-            }
-            got
+    ): String = try {
+        patch.inputStream().use { input ->
+            DeltaPatch.apply(File(context.applicationInfo.sourceDir), input, target, requireFrom, onProgress)
         }
+    } catch (e: DeltaPatch.CorruptPatchException) {
+        throw IOException(context.getString(R.string.update_err_corrupt), e)
     }
 
     /** Nur eine echte, neuere OfficeDrax-APK mit derselben Signatur akzeptieren. */
@@ -463,6 +352,62 @@ class Updater(private val context: Context) {
         private const val KEY_ALIAS = "officedrax-updater"
         /** „v1.0.25“ oder „officedrax-v1.0.25“ → Gruppe 1 = „1.0.25“, Gruppe 2 = Build-Nummer 25 (= versionCode). */
         private val TAG = Regex("(?:officedrax-)?v(\\d+\\.\\d+\\.(\\d+))")
+
+        /**
+         * Neuestes Release mit APK aus der Antwort von GET /releases (Entwürfe, Vorabversionen und
+         * Releases ohne Versionsnummer – z. B. „fonts-…“ – ausgenommen). [currentCode] = installierte
+         * Version; dazu passender Delta-Patch wird mitgeliefert.
+         */
+        internal fun pickRelease(arr: JSONArray, currentCode: Int): Release? {
+            var best: Release? = null
+            for (i in 0 until arr.length()) {
+                val r = arr.getJSONObject(i)
+                if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
+                val m = TAG.matchEntire(r.optString("tag_name")) ?: continue
+                val code = m.groupValues[2].toIntOrNull() ?: continue
+                val assets = r.optJSONArray("assets")
+                val asset = apkAsset(assets) ?: continue
+                val patch = patchAsset(assets, currentCode)
+                if (best == null || code > best.versionCode) {
+                    best = Release(
+                        versionCode = code,
+                        versionName = m.groupValues[1],
+                        title = r.optString("name").ifBlank { "OfficeDrax ${m.groupValues[1]}" },
+                        notes = r.optString("body"),
+                        apiAssetUrl = asset.optString("url"),
+                        size = asset.optLong("size"),
+                        pageUrl = r.optString("html_url"),
+                        patchUrl = patch?.optString("url")?.takeIf { it.isNotBlank() },
+                        patchSize = patch?.optLong("size") ?: 0,
+                    )
+                }
+            }
+            return best
+        }
+
+        /** Die APK eines Releases: „OfficeDrax.apk“, sonst die erste *.apk. */
+        internal fun apkAsset(assets: JSONArray?): JSONObject? {
+            if (assets == null) return null
+            var fallback: JSONObject? = null
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                val name = a.optString("name")
+                if (name == "OfficeDrax.apk") return a
+                if (name.endsWith(".apk") && fallback == null) fallback = a
+            }
+            return fallback
+        }
+
+        /** Patch von genau der installierten Version: „OfficeDrax-delta-from-<versionCode>.odpatch“. */
+        internal fun patchAsset(assets: JSONArray?, currentCode: Int): JSONObject? {
+            if (assets == null) return null
+            val name = "OfficeDrax-delta-from-$currentCode.odpatch"
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.optString("name") == name) return a
+            }
+            return null
+        }
 
         /** Automatische Prüfung höchstens alle 12 Stunden. */
         const val AUTO_INTERVAL_MS = 12L * 60 * 60 * 1000

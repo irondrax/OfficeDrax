@@ -95,10 +95,19 @@ jobs:
             echo "::warning::Kein Signaturschlüssel (Secret OFFICEDRAX_KEYSTORE_BASE64) – APK nur zum Testen, kein Release."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          # Erst die Unit-Tests (Delta-Updates, Formate, Updater, Schriften), dann die APK
+          ./gradlew --no-daemon --stacktrace testReleaseUnitTest assembleRelease
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/OfficeDrax-1.0.$OFFICEDRAX_VERSION_CODE.apk"
           ls -lh dist
+
+      - name: Testergebnisse anzeigen
+        if: failure()
+        run: |
+          for f in app/build/test-results/testReleaseUnitTest/*.xml; do
+            [ -f "$f" ] || continue
+            grep -q "<failure" "$f" && sed -n '/<failure/,/<\/failure>/p' "$f" | head -60
+          done
 
       # APK über den Actions-Cache an die nächsten Jobs geben (Artefakt-Speicher ist begrenzt).
       - name: APK für Test und Release ablegen

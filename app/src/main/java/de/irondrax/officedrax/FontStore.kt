@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class FontStore(private val context: Context) {
 
-    private class Entry(val file: String, val size: Long, val sha256: String)
+    internal class Entry(val file: String, val size: Long, val sha256: String)
 
     private val dir = File(context.filesDir, "fonts")
     private val locks = ConcurrentHashMap<String, Any>()
@@ -31,15 +31,7 @@ class FontStore(private val context: Context) {
     /** Release-Tag und Einträge; leer, wenn die Engine keine ausgelagerten Schriften hat. */
     private val manifest: Pair<String, Map<String, Entry>> by lazy {
         try {
-            val json = context.assets.open("www/fonts-ondemand.json").bufferedReader().use { it.readText() }
-            val o = JSONObject(json)
-            val arr = o.getJSONArray("files")
-            val map = HashMap<String, Entry>()
-            for (i in 0 until arr.length()) {
-                val e = arr.getJSONObject(i)
-                map[e.getString("file")] = Entry(e.getString("file"), e.getLong("size"), e.getString("sha256"))
-            }
-            o.getString("tag") to map
+            parseManifest(context.assets.open("www/fonts-ondemand.json").bufferedReader().use { it.readText() })
         } catch (_: IOException) {
             "" to emptyMap()
         }
@@ -114,6 +106,25 @@ class FontStore(private val context: Context) {
 
     companion object {
         private const val TAG = "OfficeDraxFonts"
+
+        /** fonts-ondemand.json → (Release-Tag, Dateiname → Eintrag). Nur sichere Dateinamen. */
+        internal fun parseManifest(json: String): Pair<String, Map<String, Entry>> {
+            val o = JSONObject(json)
+            val tag = o.getString("tag")
+            require(SAFE.matches(tag)) { "ungültiger Release-Name" }
+            val arr = o.getJSONArray("files")
+            val map = HashMap<String, Entry>()
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                val file = e.getString("file")
+                // Nur einfache Namen (kein „../“): die Datei landet im App-Speicher
+                if (!SAFE.matches(file)) continue
+                map[file] = Entry(file, e.getLong("size"), e.getString("sha256").lowercase())
+            }
+            return tag to map
+        }
+
+        private val SAFE = Regex("[A-Za-z0-9._-]{1,64}")
 
         @Volatile
         private var notified = false
