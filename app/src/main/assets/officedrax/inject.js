@@ -226,7 +226,10 @@
     // Reiter über die ganze Breite der Leiste verteilen (passen sie nicht, bleibt sie wischbar)
     '.toolbar .box-tabs .tabs { flex: 1 1 auto !important; min-width: 0 !important; }',
     '.toolbar .tabs > ul { display: flex !important; width: 100% !important; }',
-    '.toolbar .tabs > ul > li { flex: 1 1 0 !important; min-width: max-content !important; text-align: center !important; }',
+    '.toolbar .tabs > ul > li { flex: 1 1 0 !important; min-width: max-content !important; text-align: center !important; justify-content: center !important; }',
+    // Rechts neben den Reitern nichts Leeres stehen lassen: Dokumentname (versteckt) und Kopfknöpfe nehmen keinen Platz
+    '.toolbar .box-tabs .extra.right { flex: 0 0 0 !important; width: 0 !important; min-width: 0 !important; overflow: visible !important; }',
+    '.toolbar .box-tabs #box-doc-name { display: none !important; }',
     '.toolbar .tabs > ul > li > a { display: block !important; text-align: center !important; }',
     '.officedrax-compact .toolbar .box-controls { padding-top: 0 !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
@@ -691,6 +694,7 @@
    * Dazu ein Schnellscroll-Griff am rechten Rand für lange Dokumente.
    */
   var pageInfo = { current: 0, count: 0, shown: false };
+  var lastPageSent = null;
   function installPageInfo() {
     var pill = null;
     // Sichtbare Seite: die mit dem größten sichtbaren Anteil (Seitenlage in CSS-Pixeln der Ansicht)
@@ -776,6 +780,15 @@
       if (pill.style.pointerEvents !== pe) pill.style.pointerEvents = pe;
       if (!show && panel) closeGoto();
       pageInfo.shown = show;
+      // Seitenzahl auch an die App (Info-Leiste im Vollbild)
+      var pageKey = show ? text : '';
+      if (pageKey !== lastPageSent) {
+        lastPageSent = pageKey;
+        try {
+          var nat = window.top.OfficeDraxNative;
+          if (nat) nat.onEvent('page', JSON.stringify({ text: pageKey }));
+        } catch (e) {}
+      }
       updateHandle(!!(a && a.isDocumentLoadComplete) && !(kind === 'pdf' && readerOn()));
     }
 
@@ -2847,6 +2860,11 @@
       var a = tabs[i].querySelector('a');
       if (a && tabs[i].offsetWidth > 0) s.tabs.push(a.getAttribute('data-tab'));
     }
+    // Leerraum rechts neben dem letzten Reiter (Reiter sollen die Leiste ganz ausfüllen)
+    var boxTabs = document.querySelector('.toolbar .box-tabs');
+    var lastTab = null;
+    for (var j = 0; j < tabs.length; j++) if (tabs[j].offsetWidth > 0) lastTab = tabs[j];
+    s.tabsGap = boxTabs && lastTab ? Math.round(boxTabs.getBoundingClientRect().right - lastTab.getBoundingClientRect().right) : null;
     var area = document.getElementById('area_id');
     s.area = area ? area.getAttribute('inputmode') : null;
     return s;

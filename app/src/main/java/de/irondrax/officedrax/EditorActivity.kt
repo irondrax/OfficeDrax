@@ -3,8 +3,11 @@ package de.irondrax.officedrax
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -128,6 +131,9 @@ class EditorActivity : AppCompatActivity() {
     /** Word: Mobilansicht an (Lesemodus der Engine, das Dokument bleibt unverändert). */
     private var mobileView = false
     private var fullscreen = false
+    private lateinit var fullscreenInfo: View
+    private var pageText = ""
+    private var batteryReceiver: BroadcastReceiver? = null
     private var canUndo = false
     private var canRedo = false
     private var viewFormat = "docx"
@@ -219,17 +225,19 @@ class EditorActivity : AppCompatActivity() {
         createdAt = android.os.SystemClock.elapsedRealtime()
         autotest = intent.getStringExtra(EXTRA_AUTOTEST)
 
+        fullscreenInfo = findViewById(R.id.fullscreenInfo)
         val root = findViewById<View>(R.id.root)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             appBar.updatePadding(top = bars.top)
-            // Vollbild: Titelleiste weg – oben nur noch Platz für die Kamera-Aussparung lassen
+            // Vollbild: Titelleiste weg – oben eine schmale Info-Leiste in der Dokumentfarbe, so hoch
+            // wie die Kamera-Aussparung (mindestens 28 dp)
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            v.updatePadding(
-                left = bars.left, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom),
-                top = if (fullscreen) cutout.top else 0,
-            )
+            fullscreenInfo.updateLayoutParams<ViewGroup.LayoutParams> {
+                height = maxOf(cutout.top, (28 * resources.displayMetrics.density).toInt())
+            }
+            v.updatePadding(left = bars.left, right = bars.right, bottom = maxOf(bars.bottom, ime.bottom), top = 0)
             WindowInsetsCompat.CONSUMED
         }
 
@@ -267,6 +275,7 @@ class EditorActivity : AppCompatActivity() {
             webView.destroy()
         }
         File(cacheDir, "transfers").listFiles()?.forEach { it.delete() }
+        stopBatteryUpdates()
         super.onDestroy()
     }
 
@@ -628,6 +637,10 @@ class EditorActivity : AppCompatActivity() {
                 mobileView = data.optBoolean("on")
                 updateUi()
             }
+            "page" -> {
+                pageText = data.optString("text")
+                updateFullscreenInfo()
+            }
             "history" -> {
                 canUndo = data.optBoolean("undo")
                 canRedo = data.optBoolean("redo")
@@ -907,6 +920,9 @@ class EditorActivity : AppCompatActivity() {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
         appBar.visibility = if (on) View.GONE else View.VISIBLE
+        fullscreenInfo.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) startBatteryUpdates() else stopBatteryUpdates()
+        updateFullscreenInfo()
         findViewById<ImageButton>(R.id.fullscreenToggle).apply {
             setImageResource(if (on) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
             contentDescription = getString(if (on) R.string.action_fullscreen_exit else R.string.action_fullscreen)
@@ -914,9 +930,49 @@ class EditorActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(findViewById(R.id.root))
     }
 
+    /** Info-Leiste im Vollbild: Dateiname (● = ungespeichert), Seite, Uhrzeit, Akku. */
+    private fun updateFullscreenInfo() {
+        if (!fullscreen || !::kind.isInitialized) return
+        findViewById<TextView>(R.id.fullscreenTitle).text =
+            (if (dirty) "● " else "") + Formats.baseName(docName)
+        findViewById<TextView>(R.id.fullscreenPage).apply {
+            text = if (pageText.isEmpty()) "" else getString(R.string.fullscreen_page, pageText.replace(" ", ""))
+            visibility = if (pageText.isEmpty()) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun startBatteryUpdates() {
+        if (batteryReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = showBattery(intent)
+        }
+        batteryReceiver = receiver
+        // ACTION_BATTERY_CHANGED ist „sticky“: liefert sofort den aktuellen Stand
+        ContextCompat.registerReceiver(
+            this, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
+        )?.let { showBattery(it) }
+    }
+
+    private fun stopBatteryUpdates() {
+        batteryReceiver?.let { runCatching { unregisterReceiver(it) } }
+        batteryReceiver = null
+    }
+
+    private fun showBattery(intent: Intent) {
+        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return
+        val pct = level * 100 / scale
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+        findViewById<TextView>(R.id.fullscreenBattery).text = (if (charging) "⚡" else "") + "$pct %"
+        findViewById<ImageView>(R.id.fullscreenBatteryIcon).setImageLevel(pct * 100)
+    }
+
     private fun applyKindStyle() {
         val color = Design.barColor(this, prefs, kind)
         Design.paintBar(appBar, color)
+        fullscreenInfo.setBackgroundColor(color)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         findViewById<ImageView>(R.id.loadingIcon).setImageResource(kind.icon)
         // Tabellen: unten liegen die Blattregister – die Vollbild-Taste darüber setzen
@@ -932,6 +988,7 @@ class EditorActivity : AppCompatActivity() {
         val prefix = (if (dirty) "● " else "") + (if (readOnly) "🔒 " else "")
         toolbar.title = prefix + Formats.baseName(docName)
         toolbar.subtitle = null
+        updateFullscreenInfo()
         toolbar.contentDescription = buildString {
             append(docName)
             if (dirty) append(", ").append(getString(R.string.status_modified))

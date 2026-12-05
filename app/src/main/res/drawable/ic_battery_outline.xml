@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Akku (liegend): Umriss und Pol -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp"
+    android:height="12dp"
+    android:viewportWidth="22"
+    android:viewportHeight="12">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,0.5h15a2.5,2.5 0,0 1,2.5 2.5v6a2.5,2.5 0,0 1,-2.5 2.5h-15a2.5,2.5 0,0 1,-2.5 -2.5v-6a2.5,2.5 0,0 1,2.5 -2.5zM3,2a1,1 0,0 0,-1 1v6a1,1 0,0 0,1 1h15a1,1 0,0 0,1 -1v-6a1,1 0,0 0,-1 -1z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M21,4h0.5a0.5,0.5 0,0 1,0.5 0.5v3a0.5,0.5 0,0 1,-0.5 0.5h-0.5z" />
+</vector>

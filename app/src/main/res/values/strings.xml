@@ -109,6 +109,7 @@
     <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
     <string name="action_find">Im Dokument suchen</string>
     <string name="action_fullscreen">Vollbild</string>
+    <string name="fullscreen_page">Seite %1$s</string>
     <string name="action_undo">Rückgängig</string>
     <string name="action_redo">Wiederholen</string>
     <string name="action_fullscreen_exit">Vollbild beenden</string>

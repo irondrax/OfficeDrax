@@ -6,7 +6,7 @@ const INJECT = path.join(__dirname, '../../app/src/main/assets/officedrax/inject
 exports.open = async function ({ doc = 'test/sample.docx', name = 'Beispiel.docx', port = 8900, throttle = 1, lang = 'de-DE', query = '' } = {}) {
   const srv = start(port);
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 384, height: 740 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, locale: 'de-DE' });
+  const ctx = await browser.newContext({ viewport: { width: +(process.env.VW||384), height: 740 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, locale: 'de-DE' });
   const page = await ctx.newPage();
   const events = [];
   await page.exposeFunction('__nativeEvent', (type, json) => { events.push({ t: Date.now(), type, data: JSON.parse(json || '{}') }); });
