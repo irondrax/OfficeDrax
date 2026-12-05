@@ -221,10 +221,7 @@
     '.toolbar.folded:not(.expanded) .box-tabs { border-radius: 0 0 22px 22px !important; overflow: hidden !important;',
     '  box-shadow: 0 4px 14px rgba(0,0,0,.30) !important; }',
     '.toolbar .tabs { border-radius: 0 !important; }',
-    // Kompaktmodus (Option): Werkzeuge und Reiter kleiner
-    '.officedrax-compact .toolbar .box-controls > .box-panels { zoom: .8; }',
-    '.toolbar .box-controls { padding-top: 0 !important; }',
-    '.officedrax-compact .toolbar .tabs li > a { font-size: 12.5px !important; padding: 0 10px !important; }',
+    '.officedrax-compact .toolbar .box-controls { padding-top: 0 !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
     '#viewport-vbox-layout > .layout-item.middle { padding-top: 0 !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
@@ -472,7 +469,22 @@
    * änderungen zurück, deshalb wird sie regelmäßig neu gesetzt.
    */
   var headerFullH = 0;
+  /** So weit läuft das Dokument unter die runde Unterkante der Leiste (= Radius). */
+  var HEADER_OVERLAP = 22;
+  /** Hintergrund zwischen den Seiten: hell (auch hinter den runden Ecken der Leiste). */
+  var CANVAS_BG = '#E6E9EF';
+  function applyCanvasColor() {
+    try {
+      var sk = window.AscCommon && AscCommon.GlobalSkin;
+      if (!sk || sk.BackgroundColor === CANVAS_BG) return;
+      sk.BackgroundColor = CANVAS_BG;
+      var a = window.Asc && Asc.editor;
+      if (a && a.WordControl && a.WordControl.OnResize) a.WordControl.OnResize(true);
+      else window.dispatchEvent(new Event('resize'));
+    } catch (e) {}
+  }
   function applyHeaderHeight() {
+    applyCanvasColor();
     try {
       var t = document.getElementById('toolbar');
       var mid = document.querySelector('.layout-item.middle');
@@ -482,13 +494,13 @@
         // eingeklappt: nur die Reiterleiste – die Dokumentfläche beginnt direkt darunter
         var tb0 = document.querySelector('.toolbar .box-tabs');
         var fh = tb0 && tb0.offsetHeight ? tb0.offsetHeight : 32;
-        if (t.style.height === fh + 'px' && mid.style.top === fh + 'px') return;
+        if (t.style.height === fh + 'px' && mid.style.top === fh - HEADER_OVERLAP + 'px') return;
         var sb0 = document.getElementById('statusbar');
         var sh0 = sb0 && sb0.offsetHeight > 0 ? sb0.offsetHeight : 0;
         var total0 = t.parentElement.getBoundingClientRect().height;
         t.style.height = fh + 'px';
-        mid.style.top = fh + 'px';
-        mid.style.height = total0 - fh - sh0 + 'px';
+        mid.style.top = fh - HEADER_OVERLAP + 'px';
+        mid.style.height = total0 - fh + HEADER_OVERLAP - sh0 + 'px';
         var a0 = window.Asc && Asc.editor;
         if (a0 && a0.WordControl && a0.WordControl.OnResize) a0.WordControl.OnResize(true);
         else window.dispatchEvent(new Event('resize'));
@@ -508,19 +520,20 @@
           var r = e.getBoundingClientRect();
           if (r.height > 0 && r.width > 0) bottom = Math.max(bottom, r.bottom);
         });
-        if (bottom > bTop + 20) ctl = Math.min(base, Math.ceil(bottom - bTop + 6));
+        // normal: Originalhöhe der Engine; Kompaktmodus: nur so hoch wie die Knöpfe
+        if (design.compact && bottom > bTop + 20) ctl = Math.min(base, Math.ceil(bottom - bTop + 6));
       }
       document.body.style.setProperty('--toolbar-height-controls', ctl + 'px', 'important');
       var tabs = document.querySelector('.toolbar .box-tabs');
       var h = (tabs && tabs.offsetHeight ? tabs.offsetHeight : 32) + ctl;
       headerFullH = h;
-      if (t.style.height === h + 'px' && mid.style.top === h + 'px') return;
+      if (t.style.height === h + 'px' && mid.style.top === h - HEADER_OVERLAP + 'px') return;
       var sb = document.getElementById('statusbar');
       var sh = sb && sb.offsetHeight > 0 ? sb.offsetHeight : 0;
       var total = t.parentElement.getBoundingClientRect().height;
       t.style.height = h + 'px';
-      mid.style.top = h + 'px';
-      mid.style.height = total - h - sh + 'px';
+      mid.style.top = h - HEADER_OVERLAP + 'px';
+      mid.style.height = total - h + HEADER_OVERLAP - sh + 'px';
       var a = window.Asc && Asc.editor;
       if (a && a.WordControl && a.WordControl.OnResize) a.WordControl.OnResize(true);
       else window.dispatchEvent(new Event('resize'));
@@ -1679,8 +1692,8 @@
         var sh = sb && sb.offsetHeight > 0 ? sb.offsetHeight : 0;
         var total = t.parentElement.getBoundingClientRect().height;
         t.style.height = h + 'px';
-        mid.style.top = h + 'px';
-        mid.style.height = total - h - sh + 'px';
+        mid.style.top = h - HEADER_OVERLAP + 'px';
+        mid.style.height = total - h + HEADER_OVERLAP - sh + 'px';
         var a = editor();
         if (a && a.WordControl && a.WordControl.OnResize) a.WordControl.OnResize(true);
         else window.dispatchEvent(new Event('resize'));

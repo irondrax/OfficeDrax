@@ -45,7 +45,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - **Ersetzen** (Word, Excel, PowerPoint): Werkzeug im Reiter Startseite mit Dialog „Suchen“,
   „Ersetzen“ und „Alle ersetzen“, wahlweise mit Groß-/Kleinschreibung und ganzen Wörtern;
   die Suche im Dokument steht im Menü ⋮ („Im Dokument suchen“)
-- Option **Kompakte Werkzeugleiste** (Einstellungen): kleinere Werkzeuge, mehr Platz für das Dokument
+- Option **Kompakte Werkzeugleiste** (Einstellungen): die Werkzeugleiste nur so hoch wie ihre Knöpfe – etwas mehr Platz für das Dokument
 - Option **Werkzeugleiste beim Scrollen einklappen** (Einstellungen): nach unten scrollen blendet sie
   aus, nach oben wieder ein – das Dokument nutzt dann die ganze Höhe
 - **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“) –
