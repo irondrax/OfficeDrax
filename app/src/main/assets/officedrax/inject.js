@@ -22,6 +22,59 @@
         ? 'pdf'
         : 'word';
 
+  // ---- Energiesparen ---------------------------------------------------------------------
+  // Die Anpassungen an der Oberfläche laufen als wiederkehrende Prüfungen. Damit sie den Akku nicht
+  // belasten, laufen sie nur im eingestellten Takt, solange das Dokument lädt oder bedient wird
+  // (Berühren, Tippen, Drehen …). Nach IDLE_AFTER ms Ruhe höchstens alle IDLE_PERIOD ms; ist die App
+  // im Hintergrund (Seite verborgen), ruhen sie praktisch ganz. Bei der ersten Berührung danach
+  // laufen alle sofort wieder an.
+  var IDLE_AFTER = 8000;
+  var IDLE_PERIOD = 2000;
+  var lastActivity = Date.now();
+  var tickers = [];
+  function loadedDoc() {
+    var a = window.Asc && Asc.editor;
+    return !!(a && a.isDocumentLoadComplete);
+  }
+  function isIdle() {
+    if (isVendorFrame && !loadedDoc()) {
+      lastActivity = Date.now();
+      return false;
+    }
+    return Date.now() - lastActivity > IDLE_AFTER;
+  }
+  function markActive() {
+    var wasIdle = Date.now() - lastActivity > IDLE_AFTER;
+    lastActivity = Date.now();
+    if (wasIdle) {
+      for (var i = 0; i < tickers.length; i++) tickers[i].wake();
+    }
+  }
+  /** Wie setInterval, aber mit Ruhetakt (siehe oben). */
+  function every(fn, ms) {
+    var t = { timer: 0 };
+    function run() {
+      t.timer = 0;
+      if (!document.hidden) {
+        try { fn(); } catch (e) {}
+      }
+      t.timer = setTimeout(run, document.hidden ? IDLE_PERIOD * 4 : isIdle() ? Math.max(ms, IDLE_PERIOD) : ms);
+    }
+    t.wake = function () {
+      if (!t.timer) return;
+      clearTimeout(t.timer);
+      t.timer = setTimeout(run, 0);
+    };
+    tickers.push(t);
+    t.timer = setTimeout(run, ms);
+    return t;
+  }
+  ['touchstart', 'touchmove', 'pointerdown', 'keydown', 'input', 'compositionupdate', 'wheel', 'resize', 'focus']
+    .forEach(function (ev) { window.addEventListener(ev, markActive, { capture: true, passive: true }); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) markActive(); });
+  // Befehle der App (Rückgängig, Suchen, Speichern …) zählen ebenfalls als Bedienung
+  window.__officedraxWake = markActive;
+
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
     var out = { header: null, theme: null, mobile: false, autoHide: false, compact: false };
@@ -638,7 +691,7 @@
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
-    setInterval(ensureStyle, 700);
+    every(ensureStyle, 700);
 
     patchToolbarOverflow();
     installTouch();
@@ -684,7 +737,7 @@
         if (n) n.onEvent('history', JSON.stringify({ undo: u, redo: r }));
       } catch (e) {}
     }
-    setInterval(report, 350);
+    every(report, 350);
   }
   var historyState = { undo: false, redo: false };
 
@@ -978,12 +1031,12 @@
       if (handle.style.pointerEvents !== pe2) handle.style.pointerEvents = pe2;
     }
 
-    setInterval(function () {
+    every(function () {
       read();
       update();
     }, 300);
     // während des Scrollens häufiger nachführen (Griff folgt flüssig)
-    setInterval(function () {
+    every(function () {
       var a = window.Asc && Asc.editor;
       if (a && a.isDocumentLoadComplete && (Date.now() - lastMove < 1700 || lastY < 0)) updateHandle(true);
     }, 100);
@@ -1174,7 +1227,7 @@
     window.__officedraxReplace = { open: openDlg, close: closeDlg };
     // Der vorhandene „Ersetzen“-Knopf im Reiter Startseite öffnet bei der Engine eine linke Leiste, die
     // es hier nicht gibt – er öffnet stattdessen diesen Dialog und bekommt eine Beschriftung.
-    setInterval(function () {
+    every(function () {
       var slot = document.getElementById('slot-btn-replace');
       var button = slot && slot.querySelector('button');
       if (!button || button.__officedraxReplace) return;
@@ -2704,7 +2757,7 @@
       // Zoom-Knöpfe des Editors (Reiter „Ansicht“) dürfen nicht unter „volle Breite“ gehen;
       // ändert sich die verfügbare Breite (Drehen), bleibt „volle Breite“ erhalten.
       var lastFit = 0;
-      setInterval(function () {
+      every(function () {
         pdfNoScrollbars();
         patchFitToWidth();
         var fit = fitZoom();

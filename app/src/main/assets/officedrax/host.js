@@ -206,6 +206,10 @@
     /** Befehle von der App (JSON-String). */
     cmd: function (json) {
       var c = typeof json === 'string' ? JSON.parse(json) : json;
+      try {
+        var ww = vendorWindow();
+        if (ww && ww.__officedraxWake) ww.__officedraxWake();
+      } catch (e) {}
       switch (c.cmd) {
         case 'save':
           save(c);

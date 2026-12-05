@@ -258,6 +258,27 @@ class EditorActivity : AppCompatActivity() {
         updateUi()
     }
 
+    /**
+     * Akku: Ist der Editor nicht zu sehen (andere App, Bildschirm aus), die WebView anhalten – die
+     * Seite gilt dann als verborgen, Animationen und die wiederkehrenden Prüfungen ruhen. Läuft gerade
+     * ein Speichervorgang, bleibt sie aktiv, damit er nicht gebremst wird.
+     */
+    private var webViewPaused = false
+
+    override fun onStop() {
+        super.onStop()
+        if (::webView.isInitialized && !rendererDead && !busy) {
+            webView.onPause()
+            webViewPaused = true
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (webViewPaused && ::webView.isInitialized && !rendererDead) webView.onResume()
+        webViewPaused = false
+    }
+
     override fun onResume() {
         super.onResume()
         // Nach dem Zurückkehren (z. B. aus „Speichern unter“ oder einer anderen App) neu zeichnen:
