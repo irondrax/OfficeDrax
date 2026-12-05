@@ -26,6 +26,7 @@ class SettingsSheet(
         fun openUpdates()
         fun openDefaultApps()
         fun clearRecents()
+        fun openDiagnostics()
         fun openAbout()
     }
 
@@ -122,6 +123,10 @@ class SettingsSheet(
         row(R.string.settings_clear_recents, null) {
             dialog.dismiss()
             actions.clearRecents()
+        }
+        row(R.string.diag_title, activity.getString(R.string.diag_hint)) {
+            dialog.dismiss()
+            actions.openDiagnostics()
         }
         row(R.string.menu_about, null) {
             dialog.dismiss()

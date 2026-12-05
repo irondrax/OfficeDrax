@@ -111,6 +111,15 @@
     <string name="action_fullscreen">Vollbild</string>
     <string name="fullscreen_page">Seite %1$s</string>
     <string name="font_downloading">Schrift für asiatische Zeichen wird geladen …</string>
+    <string name="diag_title">Fehlerbericht</string>
+    <string name="diag_hint">Technische Angaben zu Abstürzen und Fehlern – ohne Dokumentinhalte und Dateinamen</string>
+    <string name="diag_share">Teilen</string>
+    <string name="diag_copy">Kopieren</string>
+    <string name="diag_copied">Bericht kopiert</string>
+    <string name="diag_clear">Löschen</string>
+    <string name="diag_cleared">Bericht gelöscht</string>
+    <string name="diag_show">Bericht</string>
+    <string name="diag_crashed">OfficeDrax wurde unerwartet beendet.</string>
     <string name="action_undo">Rückgängig</string>
     <string name="action_redo">Wiederholen</string>
     <string name="action_fullscreen_exit">Vollbild beenden</string>

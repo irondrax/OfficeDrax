@@ -133,6 +133,11 @@ class EditorActivity : AppCompatActivity() {
     private var fullscreen = false
     private lateinit var fullscreenInfo: View
     private var pageText = ""
+    private var jsErrorsNoted = 0
+
+    /** Dateiname (mit und ohne Endung) – kommt nie in den Fehlerbericht. */
+    private fun privateNames(): List<String> =
+        if (docName.isBlank()) emptyList() else listOf(docName, Formats.baseName(docName))
     private var batteryReceiver: BroadcastReceiver? = null
     private var canUndo = false
     private var canRedo = false
@@ -215,7 +220,13 @@ class EditorActivity : AppCompatActivity() {
 
         recents = RecentStore(this)
         server = AppServer(applicationContext)
-        webView = findViewById(R.id.webView)
+        // Vorbereitete WebView der Startseite übernehmen (schnellerer Start), sonst neu anlegen
+        webView = WebViewWarmup.take(this) ?: OfficeWebView(this)
+        webView.id = R.id.webView
+        findViewById<ViewGroup>(R.id.webViewHost).addView(
+            webView,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
         appBar = findViewById(R.id.appBar)
         toolbar = findViewById(R.id.toolbar)
         progress = findViewById(R.id.progress)
@@ -474,6 +485,12 @@ class EditorActivity : AppCompatActivity() {
                     else -> Log.INFO
                 }
                 Log.println(priority, "OfficeDraxJS", "${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+                // Skriptfehler für den Fehlerbericht (höchstens einige pro Dokument)
+                if (priority == Log.ERROR && jsErrorsNoted < 12) {
+                    jsErrorsNoted++
+                    val src = message.sourceId().substringAfterLast('/').substringBefore('?')
+                    DiagLog.note("Skriptfehler", "${message.message().take(240)} ($src:${message.lineNumber()})", privateNames())
+                }
                 return true
             }
 
@@ -533,11 +550,16 @@ class EditorActivity : AppCompatActivity() {
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
         if (autotest != null) Log.e(TEST_TAG, "OFFICEDRAX_AUTOTEST FAIL renderer-gone")
+        DiagLog.note("Editor-Prozess beendet (.${if (::kind.isInitialized) Formats.ext(docName) else "?"})")
         if (isFinishing) return
         MaterialAlertDialogBuilder(this)
             .setMessage(R.string.editor_crashed)
             .setCancelable(false)
             .setPositiveButton(R.string.ok) { _, _ -> finish() }
+            .setNeutralButton(R.string.diag_title) { _, _ ->
+                DiagLog.show(this)
+                finish()
+            }
             .show()
     }
 
@@ -648,9 +670,14 @@ class EditorActivity : AppCompatActivity() {
                 val message = data.optString("message")
                 Log.e(TAG, "Öffnen fehlgeschlagen: $message")
                 if (autotest != null) Log.e(TEST_TAG, "OFFICEDRAX_AUTOTEST FAIL open $message")
+                DiagLog.note("Öffnen fehlgeschlagen (.${Formats.ext(docName)})", message, privateNames())
                 MaterialAlertDialogBuilder(this)
                     .setMessage(getString(R.string.open_failed, message))
                     .setPositiveButton(R.string.ok) { _, _ -> if (!opened) finish() }
+                    .setNeutralButton(R.string.diag_title) { _, _ ->
+                        DiagLog.show(this)
+                        if (!opened) finish()
+                    }
                     .setCancelable(false)
                     .show()
             }
@@ -685,6 +712,7 @@ class EditorActivity : AppCompatActivity() {
                 val id = data.optString("id")
                 val message = data.optString("message")
                 Log.e(TAG, "Speichern fehlgeschlagen ($id): $message")
+                DiagLog.note("Speichern fehlgeschlagen (.${Formats.ext(docName)})", message, privateNames())
                 setBusy(false)
                 closeAfterSave = false
                 if (autotest != null && id.startsWith("autotest")) {

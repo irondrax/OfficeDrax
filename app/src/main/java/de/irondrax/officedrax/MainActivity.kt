@@ -12,7 +12,6 @@ import android.view.LayoutInflater
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.WebView
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.PopupMenu
@@ -79,7 +78,6 @@ class MainActivity : AppCompatActivity() {
     private var filter: DocKind? = null
     /** Suchbegriff aus Einstellungen › Dokumente durchsuchen (leer = alle). */
     private var nameQuery: String = ""
-    private var webViewWarmed = false
     private var designSheet: com.google.android.material.bottomsheet.BottomSheetDialog? = null
     private var reopenDesign = false
     private lateinit var defaultCard: View
@@ -223,6 +221,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         refresh()
         prewarmWebView()
+        offerCrashReport()
         continueDefaultSetup()
         updateDefaultCard()
         offerReadyUpdate()
@@ -331,16 +330,19 @@ class MainActivity : AppCompatActivity() {
      * Startet die WebView-Engine schon im Leerlauf des Startbildschirms, damit das
      * erste Dokument nicht auf deren Initialisierung warten muss.
      */
+    /** Nach einem Absturz einmalig anbieten, den Fehlerbericht anzusehen. */
+    private fun offerCrashReport() {
+        if (!DiagLog.hasUnseenCrash(this)) return
+        DiagLog.markCrashSeen(this)
+        com.google.android.material.snackbar.Snackbar
+            .make(findViewById(R.id.root), R.string.diag_crashed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction(R.string.diag_show) { DiagLog.show(this) }
+            .show()
+    }
+
+    /** Editor-WebView im Leerlauf vorbereiten – das nächste Dokument öffnet schneller. */
     private fun prewarmWebView() {
-        if (webViewWarmed) return
-        webViewWarmed = true
-        Looper.myQueue().addIdleHandler {
-            try {
-                WebView(applicationContext).destroy()
-            } catch (_: Exception) {
-            }
-            false
-        }
+        WebViewWarmup.prewarm(this)
     }
 
     /** Farbe der Dateiart, sanft auf die Fläche gelegt (Kacheln, Symbolhintergründe). */
@@ -468,6 +470,7 @@ class MainActivity : AppCompatActivity() {
                 recents.clear()
                 refresh()
             }
+            override fun openDiagnostics() = DiagLog.show(this@MainActivity)
             override fun openAbout() = showAbout()
         }).show()
     }

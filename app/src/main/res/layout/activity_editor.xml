@@ -115,8 +115,9 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <de.irondrax.officedrax.OfficeWebView
-            android:id="@+id/webView"
+        <!-- Platz für die WebView: vorbereitet von der Startseite (WebViewWarmup) oder neu angelegt -->
+        <FrameLayout
+            android:id="@+id/webViewHost"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 

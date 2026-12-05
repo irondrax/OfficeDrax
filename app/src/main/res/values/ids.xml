@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Die Editor-WebView wird im Code angelegt (siehe WebViewWarmup) -->
+    <item name="webView" type="id" />
+</resources>
