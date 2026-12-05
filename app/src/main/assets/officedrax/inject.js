@@ -691,6 +691,7 @@
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
+    installFloatingMenus();
     every(ensureStyle, 700);
 
     patchToolbarOverflow();
@@ -1462,6 +1463,93 @@
         area.setSelectionRange(area.value.length, area.value.length);
       }
     } catch (e) {}
+  }
+
+  /**
+   * Aufklappmenüs der Werkzeugleiste (Schriftart, Schriftgröße, Farben, Listen …): Die Leiste ist
+   * seitlich wischbar und schneidet deshalb alles ab, was nach unten über sie hinausragt. Geöffnete
+   * Menüs werden darum „schwebend“ (position: fixed) direkt unter ihren Knopf gelegt – über dem
+   * Dokument, nie breiter oder höher als der Bildschirm. Beim Schließen wird das zurückgesetzt.
+   */
+  function installFloatingMenus() {
+    var floated = [];
+    var PROPS = ['position', 'top', 'left', 'right', 'bottom', 'max-height', 'max-width', 'overflow-y', 'z-index'];
+    function restore(m) {
+      for (var i = 0; i < PROPS.length; i++) m.style.removeProperty(PROPS[i]);
+      m.__officedraxFloat = false;
+    }
+    function check() {
+      // geschlossene zurücksetzen
+      for (var i = floated.length - 1; i >= 0; i--) {
+        if (floated[i].offsetHeight === 0 || !floated[i].isConnected) {
+          restore(floated[i]);
+          floated.splice(i, 1);
+        }
+      }
+      var box = document.querySelector('.toolbar .box-controls');
+      if (!box) return;
+      var menus = box.querySelectorAll('.dropdown-menu');
+      for (var j = 0; j < menus.length; j++) {
+        var m = menus[j];
+        if (m.offsetHeight === 0 || m.__officedraxFloat) continue;
+        var anchor = m.parentElement;
+        // Untermenüs bleiben am Hauptmenü
+        if (!anchor || (anchor.closest && anchor.closest('.dropdown-menu'))) continue;
+        var r = anchor.getBoundingClientRect();
+        var vw = document.documentElement.clientWidth || window.innerWidth;
+        var vh = window.innerHeight;
+        var w = Math.min(m.offsetWidth, vw - 8);
+        var top = Math.round(r.bottom + 2);
+        var left = Math.round(Math.max(4, Math.min(r.left, vw - w - 4)));
+        m.style.setProperty('position', 'fixed', 'important');
+        m.style.setProperty('top', top + 'px', 'important');
+        m.style.setProperty('left', left + 'px', 'important');
+        m.style.setProperty('right', 'auto', 'important');
+        m.style.setProperty('bottom', 'auto', 'important');
+        m.style.setProperty('max-width', (vw - 8) + 'px', 'important');
+        m.style.setProperty('z-index', '10001', 'important');
+        var room = vh - top - 8;
+        if (m.offsetHeight > room && room > 80) {
+          m.style.setProperty('max-height', room + 'px', 'important');
+          m.style.setProperty('overflow-y', 'auto', 'important');
+        }
+        m.__officedraxFloat = true;
+        floated.push(m);
+      }
+    }
+    function soon() {
+      check();
+      requestAnimationFrame(check);
+      setTimeout(check, 60);
+      setTimeout(check, 200);
+      setTimeout(check, 500);
+    }
+    // Tippen außerhalb (z. B. ins Dokument) schließt ein offenes Menü – die Touch-Steuerung des
+    // Dokuments erzeugt keine Klicks, auf die die Engine sonst reagieren würde.
+    window.addEventListener('touchstart', function (e) {
+      if (!floated.length) return;
+      var t = e.target;
+      for (var i = 0; i < floated.length; i++) {
+        var holder = floated[i].parentElement;
+        if (floated[i].contains(t) || (holder && holder.contains(t))) return;
+      }
+      try {
+        document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      } catch (err) {}
+      soon();
+    }, { capture: true, passive: true });
+    document.addEventListener('click', soon, true);
+    document.addEventListener('touchend', soon, true);
+    document.addEventListener('keyup', soon, true);
+    window.addEventListener('resize', function () {
+      // Tastatur auf/zu, Drehen: neu ausrichten
+      for (var i = 0; i < floated.length; i++) restore(floated[i]);
+      floated = [];
+      soon();
+    });
+    // Wischen der Werkzeugleiste: ein offenes Menü schließt die Engine ohnehin beim Antippen daneben
+    every(check, 700);
   }
 
   /** Schaltet die „Mehr“-Logik von OnlyOffice ab, sobald die Oberfläche geladen ist. */
