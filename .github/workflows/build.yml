@@ -19,6 +19,8 @@ jobs:
     name: APK bauen
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    permissions:
+      contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       signed: ${{ steps.apk.outputs.signed }}
@@ -47,12 +49,32 @@ jobs:
         id: engine-cache
         uses: actions/cache@v4
         with:
-          path: app/src/main/assets/www
-          key: engine-${{ hashFiles('engine.lock', 'scripts/prepare-engine.sh', 'scripts/postprocess-engine.mjs') }}
+          path: |
+            app/src/main/assets/www
+            .engine-fonts
+          key: engine-v2-${{ hashFiles('engine.lock', 'scripts/prepare-engine.sh', 'scripts/postprocess-engine.mjs') }}
 
       - name: Editor-Engine bauen
         if: steps.engine-cache.outputs.cache-hit != 'true'
         run: bash scripts/prepare-engine.sh
+
+      # Schriften für Chinesisch/Japanisch/Koreanisch/Tibetisch liegen nicht in der APK. Die App lädt
+      # sie bei Bedarf aus einem eigenen Release (Vorabversion, damit der Updater es ignoriert).
+      - name: Nachladbare Schriften veröffentlichen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(cat .engine-fonts/TAG)
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $TAG gibt es schon"
+          else
+            files=$(find .engine-fonts -type f ! -name TAG | sort)
+            gh release create "$TAG" $files --repo "${{ github.repository }}" \
+              --prerelease --latest=false --target "${{ github.sha }}" \
+              --title "Schriften für OfficeDrax ($TAG)" \
+              --notes "Werden von der App nur bei Bedarf geladen (Dokumente mit chinesischen, japanischen, koreanischen oder tibetischen Zeichen). Nicht manuell installieren."
+          fi
 
       - name: APK bauen
         id: apk

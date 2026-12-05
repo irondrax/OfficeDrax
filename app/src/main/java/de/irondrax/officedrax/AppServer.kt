@@ -14,8 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Liefert alle Inhalte für die WebView unter https://appassets.androidplatform.net
- * direkt aus der APK bzw. aus der geöffneten Datei. Es gibt keinen echten Server
- * und keinen Netzwerkzugriff – alles bleibt auf dem Gerät.
+ * direkt aus der APK bzw. aus der geöffneten Datei. Es gibt keinen echten Server;
+ * das Dokument verlässt nie das Gerät. Einzige Ausnahme beim Netz: große Schriften für
+ * asiatische Zeichen werden bei Bedarf einmalig nachgeladen (siehe [FontStore]).
  *
  *  /officedrax/…  → assets/officedrax (Host-Seite, Vorlagen, Hilfsskripte)
  *  /__doc/<id>    → die zu öffnende Datei (Content-URI, lokale Datei oder Vorlage)
@@ -30,6 +31,7 @@ class AppServer(private val context: Context) {
     }
 
     private val docs = ConcurrentHashMap<String, Source>()
+    private val fonts = FontStore(context)
 
     fun register(source: Source): String {
         val id = UUID.randomUUID().toString()
@@ -65,6 +67,13 @@ class AppServer(private val context: Context) {
         for (candidate in candidates) {
             val stream = openAsset("www/$candidate") ?: continue
             return ok(mimeFor(candidate), stream)
+        }
+        // Ausgelagerte Schrift (nicht in der APK): bei Bedarf herunterladen
+        if (rel.startsWith("fonts/")) {
+            val name = rel.removePrefix("fonts/")
+            if (fonts.isOnDemand(name)) {
+                fonts.get(name)?.let { return ok("application/octet-stream", FileInputStream(it)) }
+            }
         }
         Log.d(TAG, "404 $path")
         return status(404, "Not Found")

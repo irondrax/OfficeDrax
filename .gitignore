@@ -14,3 +14,4 @@ keystore/
 # CI-/Testausgaben
 dist/
 emulator-results/
+.engine-fonts/

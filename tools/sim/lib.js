@@ -17,6 +17,10 @@ exports.open = async function ({ doc = 'test/sample.docx', name = 'Beispiel.docx
   });
   await page.addInitScript({ path: INJECT });
   const errors = [];
+  // REQLOG=<Datei>: alle geladenen Pfade mitschreiben (welche Engine-Dateien braucht die App?)
+  if (process.env.REQLOG) page.on('request', r => { try { require('fs').appendFileSync(process.env.REQLOG, new URL(r.url()).pathname + '\n'); } catch (e) {} });
+  page.on('requestfailed', r => errors.push('requestfailed ' + r.url()));
+  page.on('response', r => { if (r.status() >= 400) errors.push('http ' + r.status() + ' ' + r.url()); });
   page.on('pageerror', e => errors.push(e.message));
   const cdp = await ctx.newCDPSession(page);
   if (throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });

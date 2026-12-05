@@ -86,7 +86,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   Erscheinungsbild Hell, Dunkel, AMOLED (tiefschwarz) oder wie das System – die Dokumentseiten
   bleiben immer weiß und originalgetreu
 - **Updates in der App:** Einstellungen › Updates sucht hier nach neuen Versionen und lädt nur die
-  **Änderungen** (Delta-Update, meist wenige MB statt gut 220 MB): Der Patch wird mit der
+  **Änderungen** (Delta-Update, meist wenige MB statt der ganzen APK): Der Patch wird mit der
   installierten App Byte für Byte zur neuen APK zusammengesetzt und per SHA-256, Paketname, Version
   und Signatur geprüft; klappt das nicht, wird die ganze APK geladen. Auf Wunsch automatische Prüfung
   beim Start
@@ -100,8 +100,10 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 3. Spätere Versionen kommen bequem über **Einstellungen (Zahnrad) › Updates** in der App – dabei
    werden nur die Änderungen geladen.
 
-Voraussetzung: Android 8.0 oder neuer. Die App ist recht groß (gut 200 MB), weil die komplette
-Editor-Engine samt Schriften enthalten ist – dafür funktioniert alles ohne Internet.
+Voraussetzung: Android 8.0 oder neuer. Die komplette Editor-Engine samt Schriften ist enthalten –
+dafür funktioniert alles ohne Internet. Ausnahme: Die großen Schriften für chinesische, japanische,
+koreanische und tibetische Zeichen (gut 130 MB) lädt die App erst, wenn ein Dokument sie braucht,
+einmalig nach; danach stehen sie ebenfalls offline zur Verfügung.
 
 **Als Standard-App festlegen:** Startseite → Zahnrad → *Als Standard-App festlegen*. OfficeDrax zeigt je
 Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öffnen mit“ – dort
@@ -111,8 +113,9 @@ Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öf
 
 - Dokumente werden ausschließlich auf dem Gerät geöffnet, bearbeitet und gespeichert.
 - Die Editor-Engine wird aus der App selbst geladen – es gibt keinen Dokumentserver.
-- Die einzige Internetverbindung ist die Update-Prüfung (GitHub-Releases dieses Repositorys);
-  sie lässt sich unter Einstellungen › Updates abschalten.
+- Internetverbindungen gibt es nur für die Update-Prüfung (GitHub-Releases dieses Repositorys;
+  lässt sich unter Einstellungen › Updates abschalten) und für das einmalige Nachladen asiatischer
+  Schriften. Dabei wird nur die Schriftdatei abgerufen – vom Dokument wird nichts übertragen.
 - Unterschriften liegen im privaten App-Speicher und verlassen das Gerät nicht.
 
 ## Warum die Kompatibilität hoch ist
@@ -131,7 +134,8 @@ app/src/main/java/de/irondrax/officedrax/
   MainActivity.kt        Startseite: Neu, Zuletzt verwendet, Öffnen, Design, Updates
   EditorActivity.kt      Editor: WebView, Speichern/PDF/Drucken/Teilen, Unterschriften
   OfficeWebView.kt       WebView mit angepasster Tastaturanbindung
-  AppServer.kt           liefert Engine und Dateien lokal an die WebView (kein Netzwerk)
+  AppServer.kt           liefert Engine und Dateien lokal an die WebView
+  FontStore.kt           lädt ausgelagerte CJK-Schriften bei Bedarf (geprüft per SHA-256)
   Design*.kt             Office-Farben und Erscheinungsbild
   Signature*.kt          Unterschriften zeichnen, importieren, speichern
   Updater.kt, UpdateSheet.kt   Update-Prüfung und Installation

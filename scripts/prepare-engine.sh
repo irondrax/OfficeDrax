@@ -34,7 +34,8 @@ echo "==> Nach $OUT kopieren"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -a dist/. "$OUT/"
-node "$ROOT/scripts/postprocess-engine.mjs" "$OUT"
+# Große CJK-Schriften landen in .engine-fonts (werden als Release-Download veröffentlicht)
+node "$ROOT/scripts/postprocess-engine.mjs" "$OUT" "$ROOT/.engine-fonts"
 
 echo "==> Größe der Engine:"
 du -sh "$OUT"
