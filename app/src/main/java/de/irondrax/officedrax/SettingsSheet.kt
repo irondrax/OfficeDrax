@@ -93,12 +93,12 @@ class SettingsSheet(
             dialog.dismiss()
             actions.openDesign()
         }
-        val mobileSwitch = MaterialSwitch(ctx).apply {
-            isChecked = prefs.mobileView
-            setOnCheckedChangeListener { _, checked -> prefs.mobileView = checked }
+        val compactSwitch = MaterialSwitch(ctx).apply {
+            isChecked = prefs.compactToolbar
+            setOnCheckedChangeListener { _, checked -> prefs.compactToolbar = checked }
         }
-        row(R.string.settings_mobile_view, null, mobileSwitch) {
-            mobileSwitch.toggle()
+        row(R.string.settings_compact, activity.getString(R.string.settings_compact_hint), compactSwitch) {
+            compactSwitch.toggle()
         }
         val autoHideSwitch = MaterialSwitch(ctx).apply {
             isChecked = prefs.autoHideToolbar

@@ -156,6 +156,7 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     # Suchen und Ersetzen: Knopf neben der Lupe (Word, Excel, PowerPoint)
     if [ "$KIND" != PDF ] && ! echo "$log" | grep "state-after" | grep -q 'replaceButton\\":true'; then echo "Knopf „Ersetzen“ fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = SLIDE ] && ! echo "$log" | grep "state-after" | grep -q 'transit.*animate.*view'; then echo "Reiter Übergänge/Animation/Ansicht fehlen ($TAG)"; status=1; fi
+    if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q 'mobileButton\\":true'; then echo "Knopf „Mobilansicht“ (PDF) fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q 'textFitButton\\":true'; then echo "Knopf „An Text anpassen“ (PDF) fehlt ($TAG)"; status=1; fi
     if [ "$KIND" = PDF ] && ! echo "$log" | grep "state-after" | grep -q '"comment'; then echo "Reiter Kommentar fehlt ($TAG)"; status=1; fi
   fi

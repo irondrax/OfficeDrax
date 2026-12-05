@@ -29,8 +29,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 ### Für den Touchscreen gemacht
 - **Mobilansicht für Word:** Der Text wird an die Bildschirmbreite umbrochen und gut lesbar
   dargestellt – zwei Finger ändern die Schriftgröße. Das ist nur eine Ansicht: Seitengröße, Ränder
-  und Layout der Datei bleiben unverändert. Umschalten im Reiter Ansicht oder als Voreinstellung
-  in den Einstellungen
+  und Layout der Datei bleiben unverändert. Umschalten im Reiter Ansicht (die Wahl wird gemerkt)
 - Word und PowerPoint öffnen auf **voller Bildschirmbreite**, ohne Bildlaufleisten
 - **An Text anpassen** (Word, standardmäßig an; Schalter im Reiter Ansicht): zoomt so weit, dass die
   Textspalte ohne die leeren Seitenränder die Bildschirmbreite füllt – wird der Schalter
@@ -46,6 +45,7 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - **Ersetzen** (Word, Excel, PowerPoint): Werkzeug im Reiter Startseite mit Dialog „Suchen“,
   „Ersetzen“ und „Alle ersetzen“, wahlweise mit Groß-/Kleinschreibung und ganzen Wörtern;
   die Suche im Dokument steht im Menü ⋮ („Im Dokument suchen“)
+- Option **Kompakte Werkzeugleiste** (Einstellungen): kleinere Werkzeuge, mehr Platz für das Dokument
 - Option **Werkzeugleiste beim Scrollen einklappen** (Einstellungen): nach unten scrollen blendet sie
   aus, nach oben wieder ein – das Dokument nutzt dann die ganze Höhe
 - **Seitenanzeige** in Word und PDF: kleine, halbtransparente Pille unten rechts („3 / 12“) –
@@ -60,6 +60,8 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Lesen mit denselben Gesten; standardmäßig **an den Text angepasst** – die leeren Ränder der
   Seiten liegen außerhalb des Bildes (Schalter im Reiter Anzeigen, klappt auch bei Scans)
 - **Seitenanzeige** unten rechts („2 / 7“)
+- **Mobilansicht für PDF** (Reiter Anzeigen): der Text der Seiten als umbrochene Absätze, Schrift
+  mit A−/A+ größer oder kleiner – ohne Bilder und Layout (bei eingescannten Seiten nicht möglich)
 - **Markieren:** Textmarker, Unterstreichen, Durchstreichen
 - **Zeichnen:** drei Stifte und Radierer – solange ein Stift aktiv ist, zeichnet ein Finger
 - Kommentare, Textkommentare, Stempel und „PDF bearbeiten“ (Text, Bilder, Formen, Schwärzen) – im Reiter Startseite

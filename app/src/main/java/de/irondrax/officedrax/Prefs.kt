@@ -16,6 +16,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("mobile_view", false)
         set(value) = sp.edit().putBoolean("mobile_view", value).apply()
 
+    /** Kompakte Werkzeugleiste im Editor (kleinere Knöpfe, mehr Platz für das Dokument). */
+    var compactToolbar: Boolean
+        get() = sp.getBoolean("compact_toolbar", false)
+        set(value) = sp.edit().putBoolean("compact_toolbar", value).apply()
+
     /** Werkzeugleiste klappt beim Scrollen nach unten ein und beim Scrollen nach oben wieder aus. */
     var autoHideToolbar: Boolean
         get() = sp.getBoolean("auto_hide_toolbar", false)

@@ -99,7 +99,8 @@
     <string name="settings_section_look">Darstellung</string>
     <string name="settings_section_app">App</string>
     <string name="settings_design">Design</string>
-    <string name="settings_mobile_view">Word in Mobilansicht öffnen</string>
+    <string name="settings_compact">Kompakte Werkzeugleiste</string>
+    <string name="settings_compact_hint">Kleinere Werkzeuge im Editor – mehr Platz für das Dokument.</string>
     <string name="settings_auto_hide">Werkzeugleiste beim Scrollen einklappen</string>
     <string name="settings_auto_hide_hint">Nach unten scrollen blendet sie aus, nach oben wieder ein.</string>
     <string name="search_hint">Dokumente durchsuchen</string>

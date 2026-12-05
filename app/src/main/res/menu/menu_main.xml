@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_settings"
-        android:icon="@drawable/ic_settings_round"
+        android:icon="@drawable/ic_settings"
+        app:iconTint="@android:color/white"
         android:title="@string/settings_title"
         app:showAsAction="always" />
 </menu>

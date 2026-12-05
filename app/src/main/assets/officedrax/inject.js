@@ -24,7 +24,7 @@
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
-    var out = { header: null, theme: null, mobile: false, autoHide: false };
+    var out = { header: null, theme: null, mobile: false, autoHide: false, compact: false };
     try {
       var q = new URLSearchParams(window.top.location.search);
       var hc = q.get('hc');
@@ -33,6 +33,7 @@
       if (ui && /^theme-[a-z-]+$/.test(ui)) out.theme = ui;
       out.mobile = q.get('mv') === '1';
       out.autoHide = q.get('ah') === '1';
+      out.compact = q.get('cp') === '1';
       if (q.get('dbg') === '1') window.__officedraxKbdDebug = true;
     } catch (e) {}
     return out;
@@ -203,7 +204,7 @@
     '  margin-right: 0 !important; }',
     // ---- Optik: kompakt, rund, ruhig --------------------------------------------------------
     // Reiter als Pillen statt Karteikarten
-    '.toolbar .tabs li.active { background: transparent !important; box-shadow: none !important; }',
+    '.toolbar .tabs li, .toolbar .tabs li.active, .toolbar.folded .tabs li { background: transparent !important; box-shadow: none !important; }',
     '.toolbar .tabs li > a { border-radius: 16px !important; }',
     '.toolbar .tabs li:before, .toolbar .tabs li:after, .toolbar .tabs li > a:before, .toolbar .tabs li > a:after { display: none !important; }',
     '.toolbar .tabs li.active > a, .toolbar .tabs li:hover { border-bottom: 0 !important; box-shadow: none !important; }',
@@ -212,12 +213,18 @@
     '#toolbar { z-index: 5 !important; background: transparent !important; }',
     '.toolbar { background: transparent !important; }',
     '.toolbar .box-tabs, .toolbar .box-tabs .extra, .toolbar .tabs { background-color: ' + (design.header || 'var(--toolbar-header-document, #2B579A)') + ' !important; }',
-    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 2px 6px rgba(0,0,0,.16) !important; }',
+    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 4px 14px rgba(0,0,0,.30) !important; }',
     '.toolbar .box-controls:before { display: none !important; }',
     'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
     // eingeklappt: nur die Reiterleiste – sie bekommt die runde Unterkante
-    '.toolbar.folded:not(.expanded) .tabs { border-radius: 0 0 22px 22px !important; }',
-    '.toolbar.folded.expanded .tabs { border-radius: 0 !important; }',
+    // (über die ganze Breite: .box-tabs, nicht nur die Liste der Reiter)
+    '.toolbar.folded:not(.expanded) .box-tabs { border-radius: 0 0 22px 22px !important; overflow: hidden !important;',
+    '  box-shadow: 0 4px 14px rgba(0,0,0,.30) !important; }',
+    '.toolbar .tabs { border-radius: 0 !important; }',
+    // Kompaktmodus (Option): Werkzeuge und Reiter kleiner
+    '.officedrax-compact .toolbar .box-controls > .box-panels { zoom: .8; }',
+    '.toolbar .box-controls { padding-top: 0 !important; }',
+    '.officedrax-compact .toolbar .tabs li > a { font-size: 12.5px !important; padding: 0 10px !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
     '#viewport-vbox-layout > .layout-item.middle { padding-top: 0 !important; }',
     '.toolbar .box-controls .panel.static .separator { display: none !important; }',
@@ -258,11 +265,21 @@
   }
 
   /**
-   * Word: Mobilansicht (Lesemodus der Engine). Der Text wird an die Bildschirmbreite umbrochen;
-   * das Dokument selbst (Seitengröße, Ränder, Layout) bleibt unverändert.
+   * Mobilansicht. Word: Lesemodus der Engine – der Text wird an die Bildschirmbreite umbrochen; das
+   * Dokument selbst (Seitengröße, Ränder, Layout) bleibt unverändert. PDF: eigene Textansicht – der
+   * Text der Seiten wird ausgelesen und als Absätze umbrochen (ohne Bilder und Layout).
+   * Die Wahl (Knopf im Reiter Ansicht) wird je Dateiart gemerkt.
    */
-  var mobileWanted = design.mobile;
+  var MOBILE_KEY = 'officedrax-mobile-' + kind;
+  var mobileWanted = (function () {
+    try {
+      var v = localStorage.getItem(MOBILE_KEY);
+      if (v != null) return v === '1';
+    } catch (e) {}
+    return kind === 'word' && design.mobile; // frühere Einstellung der App
+  })();
   function readerOn() {
+    if (kind === 'pdf') return !!pdfReader;
     try {
       return !!(Asc.editor.WordControl && Asc.editor.WordControl.ReaderModeCurrent);
     } catch (e) {
@@ -272,7 +289,13 @@
   function ensureMobileView() {
     try {
       var a = window.Asc && Asc.editor;
-      if (!a || !a.isDocumentLoadComplete || typeof a.ChangeReaderMode !== 'function') return;
+      if (!a || !a.isDocumentLoadComplete) return;
+      if (kind === 'pdf') {
+        if (mobileWanted && !pdfReader) openPdfReader();
+        else if (!mobileWanted && pdfReader) closePdfReader();
+        return;
+      }
+      if (typeof a.ChangeReaderMode !== 'function') return;
       if (mobileWanted !== readerOn()) {
         a.ChangeReaderMode();
         notifyMobileView();
@@ -285,6 +308,142 @@
       if (n) n.onEvent('mobileview', JSON.stringify({ on: readerOn() }));
     } catch (e) {}
   }
+
+  // ---- PDF-Mobilansicht --------------------------------------------------------------------
+  var pdfReader = null;
+  var pdfFont = 18;
+  try {
+    pdfFont = parseInt(localStorage.getItem('officedrax-pdfreader-font'), 10) || 18;
+  } catch (e) {}
+  /** Zeilen einer Seite zu Absätzen zusammenfügen (PDF kennt nur Zeilen). */
+  function reflow(lines) {
+    var paras = [];
+    var cur = '';
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i].replace(/\s+/g, ' ').trim();
+      if (!l) {
+        if (cur) paras.push(cur);
+        cur = '';
+        continue;
+      }
+      if (!cur) {
+        cur = l;
+        continue;
+      }
+      var endsSentence = /[.!?:;…)"“”»]$/.test(cur);
+      var startsLower = /^[a-zäöüß0-9,(]/.test(l);
+      if (/[A-Za-zÄÖÜäöüß]-$/.test(cur) && /^[a-zäöüß]/.test(l)) cur = cur.slice(0, -1) + l;
+      else if (!endsSentence || startsLower) cur += ' ' + l;
+      else {
+        paras.push(cur);
+        cur = l;
+      }
+    }
+    if (cur) paras.push(cur);
+    return paras;
+  }
+  function pdfReaderFont(delta) {
+    pdfFont = Math.max(12, Math.min(34, pdfFont + delta));
+    try {
+      localStorage.setItem('officedrax-pdfreader-font', String(pdfFont));
+    } catch (e) {}
+    if (pdfReader) pdfReader.body.style.fontSize = pdfFont + 'px';
+  }
+  function openPdfReader() {
+    var dr;
+    try {
+      dr = Asc.editor.getDocumentRenderer();
+    } catch (e) {}
+    var f = dr && dr.file;
+    if (!f || !f.pages || typeof f.selectWholePage !== 'function' || typeof f.copy !== 'function') return;
+    var tb = document.getElementById('toolbar');
+    var top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 0;
+    var el = document.createElement('div');
+    el.id = 'officedrax-pdfreader';
+    el.style.cssText =
+      'position:fixed;left:0;right:0;bottom:0;top:' + top + 'px;z-index:4;background:#fff;color:#16181d;overflow-y:auto;' +
+      '-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;';
+    var bar = document.createElement('div');
+    bar.style.cssText =
+      'position:sticky;top:0;display:flex;justify-content:flex-end;gap:6px;padding:8px 10px;background:rgba(255,255,255,.92);' +
+      'z-index:1;border-bottom:1px solid #e6e8ee;';
+    function fbtn(label, d) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'height:32px;min-width:44px;border:0;border-radius:16px;background:#eef1f6;color:#222;font:600 15px -apple-system,Roboto,sans-serif;';
+      b.addEventListener('click', function () {
+        pdfReaderFont(d);
+      });
+      return b;
+    }
+    bar.appendChild(fbtn('A−', -2));
+    bar.appendChild(fbtn('A+', 2));
+    var body = document.createElement('div');
+    body.style.cssText = 'padding:4px 18px 80px;font:' + pdfFont + 'px/1.55 Georgia,"Noto Serif",serif;word-wrap:break-word;';
+    el.appendChild(bar);
+    el.appendChild(body);
+    document.body.appendChild(el);
+    pdfReader = { el: el, body: body };
+    var n = f.pages.length;
+    var i = 0;
+    var anyText = false;
+    function step() {
+      if (!pdfReader || pdfReader.el !== el) return;
+      var end = Math.min(n, i + 4);
+      for (; i < end; i++) {
+        var lines = [];
+        try {
+          f.selectWholePage(i);
+          var html = f.copy();
+          var doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html');
+          doc.querySelectorAll('p').forEach(function (p) {
+            lines.push(p.textContent || '');
+          });
+        } catch (e) {}
+        var h = document.createElement('div');
+        h.textContent = 'Seite ' + (i + 1);
+        h.style.cssText = 'margin:22px 0 8px;font:600 12px -apple-system,Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a93a6;';
+        body.appendChild(h);
+        reflow(lines).forEach(function (t) {
+          anyText = true;
+          var pEl = document.createElement('p');
+          pEl.textContent = t;
+          pEl.style.cssText = 'margin:0 0 .8em;';
+          body.appendChild(pEl);
+        });
+      }
+      try {
+        f.removeSelection();
+      } catch (e) {}
+      if (i < n) setTimeout(step, 0);
+      else if (!anyText) {
+        var m = document.createElement('p');
+        m.textContent = 'In diesem PDF wurde kein Text gefunden (z. B. eingescannte Seiten). Die Mobilansicht ist dafür nicht möglich.';
+        m.style.cssText = 'color:#8a93a6;font:15px -apple-system,Roboto,sans-serif;';
+        body.appendChild(m);
+      }
+    }
+    step();
+    notifyMobileView();
+  }
+  function closePdfReader() {
+    if (!pdfReader) return;
+    pdfReader.el.remove();
+    pdfReader = null;
+    try {
+      Asc.editor.getDocumentRenderer().file.removeSelection();
+    } catch (e) {}
+    notifyMobileView();
+  }
+  window.__officedraxSetMobile = function (on) {
+    mobileWanted = !!on;
+    try {
+      localStorage.setItem(MOBILE_KEY, on ? '1' : '0');
+    } catch (e) {}
+    ensureMobileView();
+    return readerOn();
+  };
   window.__officedraxMobileView = function (on) {
     mobileWanted = !!on;
     ensureMobileView();
@@ -318,14 +477,39 @@
       var t = document.getElementById('toolbar');
       var mid = document.querySelector('.layout-item.middle');
       var bar = document.querySelector('.toolbar');
-      if (!t || !mid || !bar || bar.classList.contains('folded')) return;
+      if (!t || !mid || !bar) return;
+      if (bar.classList.contains('folded')) {
+        // eingeklappt: nur die Reiterleiste – die Dokumentfläche beginnt direkt darunter
+        var tb0 = document.querySelector('.toolbar .box-tabs');
+        var fh = tb0 && tb0.offsetHeight ? tb0.offsetHeight : 32;
+        if (t.style.height === fh + 'px' && mid.style.top === fh + 'px') return;
+        var sb0 = document.getElementById('statusbar');
+        var sh0 = sb0 && sb0.offsetHeight > 0 ? sb0.offsetHeight : 0;
+        var total0 = t.parentElement.getBoundingClientRect().height;
+        t.style.height = fh + 'px';
+        mid.style.top = fh + 'px';
+        mid.style.height = total0 - fh - sh0 + 'px';
+        var a0 = window.Asc && Asc.editor;
+        if (a0 && a0.WordControl && a0.WordControl.OnResize) a0.WordControl.OnResize(true);
+        else window.dispatchEvent(new Event('resize'));
+        return;
+      }
       // Höhe der Zeilen: die der Engine (je nach Design 66 bzw. 84 px) um 10 px kürzen
       document.body.style.removeProperty('--toolbar-height-controls');
       var base = parseInt(getComputedStyle(document.body).getPropertyValue('--toolbar-height-controls'), 10) || 66;
-      // nur so weit kürzen, wie der Inhalt (Werkzeugzeilen) wirklich Platz braucht
-      var panel = document.querySelector('.toolbar .box-panels .panel.active') || document.querySelector('.toolbar .box-controls .panel.active');
-      var need = panel && panel.offsetHeight > 20 ? panel.offsetHeight + 12 : base;
-      var ctl = Math.max(Math.min(base, need), Math.min(base, 48));
+      // nur so weit kürzen, wie die sichtbaren Knöpfe wirklich Platz brauchen (gemessen)
+      var panel = document.querySelector('.toolbar .box-controls .panel.active');
+      var box = document.querySelector('.toolbar .box-controls');
+      var ctl = base;
+      if (panel && box) {
+        var bTop = box.getBoundingClientRect().top;
+        var bottom = -1;
+        panel.querySelectorAll('.btn-slot, .btn-toolbar, .input-group, .combobox').forEach(function (e) {
+          var r = e.getBoundingClientRect();
+          if (r.height > 0 && r.width > 0) bottom = Math.max(bottom, r.bottom);
+        });
+        if (bottom > bTop + 20) ctl = Math.min(base, Math.ceil(bottom - bTop + 6));
+      }
       document.body.style.setProperty('--toolbar-height-controls', ctl + 'px', 'important');
       var tabs = document.querySelector('.toolbar .box-tabs');
       var h = (tabs && tabs.offsetHeight ? tabs.offsetHeight : 32) + ctl;
@@ -417,7 +601,8 @@
       ensureAutoCorrect();
       applyHeaderHeight();
       if (kind === 'pdf') pdfEditButtonOnce();
-      if (kind === 'word') ensureMobileView();
+      if (kind === 'word' || kind === 'pdf') ensureMobileView();
+      if (design.compact && document.body && !document.body.classList.contains('officedrax-compact')) document.body.classList.add('officedrax-compact');
     }
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
@@ -562,7 +747,7 @@
       if (pill.style.pointerEvents !== pe) pill.style.pointerEvents = pe;
       if (!show && panel) closeGoto();
       pageInfo.shown = show;
-      updateHandle(!!(a && a.isDocumentLoadComplete));
+      updateHandle(!!(a && a.isDocumentLoadComplete) && !(kind === 'pdf' && readerOn()));
     }
 
     // ---- Gehe zu Seite: Antippen der Seitenzahl öffnet ein kleines Eingabefeld ----------
@@ -1829,10 +2014,6 @@
           localStorage.setItem(TEXT_FIT_KEY, textFit ? '1' : '0');
         } catch (e2) {}
       });
-      if (kind !== 'word') {
-        updateTextFitButton();
-        return;
-      }
       // „Mobilansicht“ gleich dahinter (Text an die Bildschirmbreite umbrochen)
       var m = document.createElement('div');
       m.className = 'group small';
@@ -1845,7 +2026,7 @@
       g.parentNode.insertBefore(m, g.nextSibling);
       m.querySelector('button').addEventListener('click', function (e) {
         e.preventDefault();
-        window.__officedraxMobileView(!readerOn());
+        window.__officedraxSetMobile(!readerOn());
         notifyMobileView();
         updateTextFitButton();
       });
@@ -2597,7 +2778,7 @@
       s.textFitButton = !!document.getElementById('slot-btn-officedrax-textfit');
       s.pageInfo = pageInfo.shown ? pageInfo.current + '/' + pageInfo.count : null;
     }
-    if (kind === 'word') {
+    if (kind === 'word' || kind === 'pdf') {
       s.mobileView = readerOn();
       s.mobileButton = !!document.getElementById('slot-btn-officedrax-mobile');
     }
