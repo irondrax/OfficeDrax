@@ -209,22 +209,24 @@
     '.toolbar .tabs li:before, .toolbar .tabs li:after, .toolbar .tabs li > a:before, .toolbar .tabs li > a:after { display: none !important; }',
     '.toolbar .tabs li.active > a, .toolbar .tabs li:hover { border-bottom: 0 !important; box-shadow: none !important; }',
     '.toolbar .tabs li.active > a { background: rgba(255,255,255,.24) !important; color: #fff !important; font-weight: 600 !important; }',
-    // Werkzeugleiste: Unterkante rund, flacher Schatten, weniger Innenabstand
+    // Werkzeugleiste: Unterkante rund (nicht bei Tabellen), ohne Schatten
     '#toolbar { z-index: 5 !important; background: transparent !important; }',
+    '#viewport-vbox-layout > .layout-item.middle, .layout-item.middle { z-index: 1 !important; }',
     '.toolbar { background: transparent !important; }',
     '.toolbar .box-tabs, .toolbar .box-tabs .extra, .toolbar .tabs { background-color: ' + (design.header || 'var(--toolbar-header-document, #2B579A)') + ' !important; }',
-    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 7px 10px -6px rgba(0,0,0,.45) !important; }',
+    // Tabellen: eckig (keine runden Ecken)
+    '.toolbar .box-controls { border-radius: ' + (kind === 'cell' ? '0' : '0 0 22px 22px') + ' !important; padding: 2px 0 !important; box-shadow: none !important; }',
     '.toolbar .box-controls:before { display: none !important; }',
     'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
     // eingeklappt: nur die Reiterleiste – sie bekommt die runde Unterkante
     // (über die ganze Breite: .box-tabs, nicht nur die Liste der Reiter)
-    '.toolbar.folded:not(.expanded) .box-tabs { border-radius: 0 0 22px 22px !important; overflow: hidden !important;',
-    '  box-shadow: 0 7px 10px -6px rgba(0,0,0,.45) !important; }',
+    '.toolbar.folded:not(.expanded) .box-tabs { border-radius: ' + (kind === 'cell' ? '0' : '0 0 22px 22px') + ' !important; overflow: hidden !important;',
+    '  box-shadow: none !important; }',
     '.toolbar .tabs { border-radius: 0 !important; }',
     // Reiter über die ganze Breite der Leiste verteilen (passen sie nicht, bleibt sie wischbar)
     '.toolbar .box-tabs .tabs { flex: 1 1 auto !important; min-width: 0 !important; }',
     '.toolbar .tabs > ul { display: flex !important; width: 100% !important; }',
-    '.toolbar .tabs > ul > li { flex: 1 0 auto !important; text-align: center !important; }',
+    '.toolbar .tabs > ul > li { flex: 1 1 0 !important; min-width: max-content !important; text-align: center !important; }',
     '.toolbar .tabs > ul > li > a { display: block !important; text-align: center !important; }',
     '.officedrax-compact .toolbar .box-controls { padding-top: 0 !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
@@ -475,7 +477,7 @@
    */
   var headerFullH = 0;
   /** So weit läuft das Dokument unter die runde Unterkante der Leiste (= Radius). */
-  var HEADER_OVERLAP = 22;
+  var HEADER_OVERLAP = kind === 'cell' ? 0 : 22;
   /** Hintergrund zwischen den Seiten: hell (auch hinter den runden Ecken der Leiste). */
   var CANVAS_BG = '#E6E9EF';
   function applyCanvasColor() {
@@ -507,8 +509,7 @@
         mid.style.top = fh - HEADER_OVERLAP + 'px';
         mid.style.height = total0 - fh + HEADER_OVERLAP - sh0 + 'px';
         var a0 = window.Asc && Asc.editor;
-        if (a0 && a0.WordControl && a0.WordControl.OnResize) a0.WordControl.OnResize(true);
-        else window.dispatchEvent(new Event('resize'));
+        relayoutEditor(a0);
         return;
       }
       // Höhe der Zeilen: die der Engine (je nach Design 66 bzw. 84 px) um 10 px kürzen
@@ -540,8 +541,18 @@
       mid.style.top = h - HEADER_OVERLAP + 'px';
       mid.style.height = total - h + HEADER_OVERLAP - sh + 'px';
       var a = window.Asc && Asc.editor;
+      relayoutEditor(a);
+    } catch (e) {}
+  }
+
+  /**
+   * Editor nach geänderter Höhe neu einpassen – ohne „resize“ des Fensters (das setzt bei Tabellen
+   * die Höhen des Layouts zurück).
+   */
+  function relayoutEditor(a) {
+    try {
       if (a && a.WordControl && a.WordControl.OnResize) a.WordControl.OnResize(true);
-      else window.dispatchEvent(new Event('resize'));
+      else if (a && typeof a.asc_Resize === 'function') a.asc_Resize();
     } catch (e) {}
   }
 
