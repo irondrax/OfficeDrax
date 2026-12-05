@@ -138,13 +138,20 @@ app/src/main/java/de/irondrax/officedrax/
   OfficeWebView.kt       WebView mit angepasster Tastaturanbindung
   AppServer.kt           liefert Engine und Dateien lokal an die WebView
   FontStore.kt           lädt ausgelagerte CJK-Schriften bei Bedarf (geprüft per SHA-256)
+  DeltaPatch.kt          Delta-Updates anwenden (Format: scripts/make-delta.py)
+  DiagLog.kt             Fehlerbericht (Abstürze, Fehler) – ohne Dokumentinhalte und Dateinamen
+  WebViewWarmup.kt       bereitet auf der Startseite die Editor-WebView vor (schnellerer Start)
+  InjectScript.kt        setzt das eingespeiste Skript aus assets/officedrax/inject/ zusammen
   Design*.kt             Office-Farben und Erscheinungsbild
   Signature*.kt          Unterschriften zeichnen, importieren, speichern
   Updater.kt, UpdateSheet.kt   Update-Prüfung und Installation
   Formats.kt, DefaultApps.kt, Prefs.kt, RecentStore.kt, PdfPrintAdapter.kt
+app/src/test/…           Unit-Tests (./gradlew testReleaseUnitTest): Delta-Updates, Update-Auswahl,
+                         Formate, Schriftenliste, Fehlerbericht
 app/src/main/assets/officedrax/
   host.html, host.js     Brücke zwischen App und Editor (postMessage-API)
-  inject.js              mobile Oberfläche, Gesten, volle Breite, Tastatur-Kontext, PDF-Werkzeuge
+  inject/*.js            eingespeistes Skript in Teilen (mobile Oberfläche, Gesten, volle Breite,
+                         Tastatur, Menüs, PDF-Werkzeuge); Prüfung: node scripts/check-inject.mjs
   pages.js               Pages-Leser (ZIP, Snappy, Protobuf → DOCX/PDF)
   templates/, test/      leere Vorlagen und Testdateien für den Emulator-Test
 scripts/                 Engine-Build, Nachbearbeitung, Emulator-Test

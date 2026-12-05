@@ -454,7 +454,7 @@ class EditorActivity : AppCompatActivity() {
         }
         webView.addJavascriptInterface(Bridge(), "OfficeDraxNative")
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            val script = assets.open("officedrax/inject.js").bufferedReader().use { it.readText() }
+            val script = InjectScript.load(assets)
             WebViewCompat.addDocumentStartJavaScript(webView, script, setOf(AppServer.ORIGIN))
         } else {
             Log.w(TAG, "DOCUMENT_START_SCRIPT nicht verfügbar – bitte Android System WebView aktualisieren")

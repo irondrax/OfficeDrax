@@ -76,6 +76,9 @@ jobs:
               --notes "Werden von der App nur bei Bedarf geladen (Dokumente mit chinesischen, japanischen, koreanischen oder tibetischen Zeichen). Nicht manuell installieren."
           fi
 
+      - name: Einspeise-Skript prüfen
+        run: node scripts/check-inject.mjs
+
       - name: APK bauen
         id: apk
         env:
