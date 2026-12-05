@@ -37,7 +37,9 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
 - Wischen mit Schwung, flüssiges Scrollen (volle Bildwiederholrate), Zoomen mit zwei Fingern
 - Bei voller Breite verrutscht die Seite beim Scrollen nicht seitlich
 - Eingeklappte Werkzeugleiste: ein aufgeklappter Reiter klappt beim Berühren des Dokuments wieder zu
-- Tippen setzt den Cursor, lange drücken öffnet das Kontextmenü, lange drücken und ziehen markiert
+- Tippen setzt den Cursor, doppelt tippen markiert das Wort, lange drücken öffnet sofort das
+  Kontextmenü (mit kurzem Vibrieren), lange drücken und ziehen markiert; Tippen neben ein offenes
+  Menü schließt es
 - Schmale Titelleiste im Editor mit **Rückgängig/Wiederholen** (Speichern, PDF, Teilen … im Menü ⋮) –
   die Werkzeugleiste darunter nutzt die volle Breite
 - **Vollbild** über die kleine Taste unten links: Titel- und Systemleisten verschwinden ganz

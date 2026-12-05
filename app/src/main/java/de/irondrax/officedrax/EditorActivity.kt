@@ -560,6 +560,12 @@ class EditorActivity : AppCompatActivity() {
             }
         }
 
+        /** Kurzes Vibrieren beim langen Drücken (Kontextmenü), wie in anderen Android-Apps. */
+        @JavascriptInterface
+        fun haptic() {
+            runOnUiThread { webView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) }
+        }
+
         @JavascriptInterface
         fun onEvent(type: String, json: String) {
             val data = parseJson(json)

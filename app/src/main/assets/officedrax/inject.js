@@ -1465,6 +1465,29 @@
     } catch (e) {}
   }
 
+  /** Sichtbare Menüs (Aufklappmenüs, Kontextmenü). */
+  function openMenus() {
+    var all = document.querySelectorAll('.dropdown-menu');
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+      var m = all[i];
+      if (m.offsetHeight === 0) continue;
+      // Untermenüs zählen zum Hauptmenü
+      if (m.parentElement && m.parentElement.closest && m.parentElement.closest('.dropdown-menu')) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
+  /** Offene Menüs schließen – so, als hätte man daneben geklickt. */
+  function closeOpenMenus() {
+    try {
+      document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
+    } catch (err) {}
+  }
+
   /**
    * Aufklappmenüs der Werkzeugleiste (Schriftart, Schriftgröße, Farben, Listen …): Die Leiste ist
    * seitlich wischbar und schneidet deshalb alles ab, was nach unten über sie hinausragt. Geöffnete
@@ -1526,17 +1549,18 @@
     }
     // Tippen außerhalb (z. B. ins Dokument) schließt ein offenes Menü – die Touch-Steuerung des
     // Dokuments erzeugt keine Klicks, auf die die Engine sonst reagieren würde.
+    // Gilt für alle offenen Menüs, auch das Kontextmenü nach langem Drücken.
     window.addEventListener('touchstart', function (e) {
-      if (!floated.length) return;
+      var open = openMenus();
+      if (!open.length) return;
       var t = e.target;
-      for (var i = 0; i < floated.length; i++) {
-        var holder = floated[i].parentElement;
-        if (floated[i].contains(t) || (holder && holder.contains(t))) return;
+      for (var i = 0; i < open.length; i++) {
+        var holder = open[i].parentElement;
+        if (open[i].contains(t)) return;
+        // Knopf, zu dem das Menü gehört: schließt/öffnet die Engine selbst
+        if (holder && !/menu-container/.test(holder.id || '') && holder !== document.body && holder.contains(t)) return;
       }
-      try {
-        document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-        document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      } catch (err) {}
+      closeOpenMenus();
       soon();
     }, { capture: true, passive: true });
     document.addEventListener('click', soon, true);
@@ -2598,6 +2622,49 @@
       fling = requestAnimationFrame(step);
     }
 
+    /** Kontextmenü (Ausschneiden, Kopieren, Einfügen …) an der Stelle des Fingers öffnen. */
+    function showContextMenu(st) {
+      st.menuShown = true;
+      setKeyboard(false);
+      fire('pointerdown', st.start, st.target, 2);
+      fire('pointerup', st.start, st.target, 2);
+      var ctx = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        view: window,
+        clientX: st.start.clientX,
+        clientY: st.start.clientY,
+        button: 2,
+      });
+      ctx.__officedrax = true;
+      (st.target.isConnected ? st.target : document.body).dispatchEvent(ctx);
+      try {
+        var n = window.top.OfficeDraxNative;
+        if (n && n.haptic) n.haptic();
+      } catch (e) {}
+    }
+
+    /** Word/PowerPoint: Wort am Cursor markieren (falls der Doppelklick nichts markiert hat). */
+    function selectWordAtCursor() {
+      try {
+        var a = editor();
+        var d = a && a.WordControl && a.WordControl.m_oLogicDocument;
+        if (!d) return;
+        var txt = typeof d.GetSelectedText === 'function' ? d.GetSelectedText(false) : null;
+        if (txt) return;
+        var p = typeof d.GetCurrentParagraph === 'function' ? d.GetCurrentParagraph() : null;
+        if (!p || typeof p.SelectCurrentWord !== 'function' || !p.SelectCurrentWord()) return;
+        ['UpdateSelection', 'Document_UpdateSelectionState', 'UpdateInterface', 'Document_UpdateInterfaceState'].forEach(
+          function (fn) {
+            try {
+              if (typeof d[fn] === 'function') d[fn]();
+            } catch (e) {}
+          },
+        );
+        if (a.WordControl.OnUpdateOverlay) a.WordControl.OnUpdateOverlay();
+      } catch (e) {}
+    }
+
     function swallow(e) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -2660,7 +2727,11 @@
           return;
         }
         state.timer = setTimeout(function () {
-          if (state && state.mode === 'pending') state.mode = 'hold';
+          if (state && state.mode === 'pending') {
+            state.mode = 'hold';
+            // Langes Drücken: Kontextmenü sofort zeigen (Finger liegt noch auf)
+            showContextMenu(state);
+          }
         }, LONG_PRESS_MS);
       },
       true,
@@ -2694,7 +2765,9 @@
           var ay = Math.abs(dy);
           state.axis = ay > ax * 1.3 ? 'y' : ax > ay * 1.3 ? 'x' : 'xy';
         } else if (state.mode === 'hold' && Math.hypot(dx, dy) > MOVE_SLOP) {
+          // Nach dem langen Drücken weiterziehen: Menü weg, Text markieren
           state.mode = 'select';
+          if (state.menuShown) closeOpenMenus();
           setKeyboard(false);
           fire('pointerdown', state.start, state.target, 0);
         }
@@ -2748,20 +2821,8 @@
       } else if (s.mode === 'select') {
         fire('pointerup', s.last, s.target, 0);
       } else if (s.mode === 'hold') {
-        // Langes Drücken: Kontextmenü (Ausschneiden, Kopieren, Einfügen …)
-        setKeyboard(false);
-        fire('pointerdown', s.start, s.target, 2);
-        fire('pointerup', s.start, s.target, 2);
-        var ctx = new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          view: window,
-          clientX: s.start.clientX,
-          clientY: s.start.clientY,
-          button: 2,
-        });
-        ctx.__officedrax = true;
-        s.target.dispatchEvent(ctx);
+        // Langes Drücken: das Kontextmenü ist schon beim Halten erschienen
+        if (!s.menuShown) showContextMenu(s);
       } else if (window.__officedraxKbdDebug && console.warn('[kbd] end mode=' + s.mode + ' stopsFling=' + s.stopsFling)) {
         // nur Diagnose
       } else if (s.stopsFling) {
@@ -2772,13 +2833,17 @@
         // die Tastatur zeigen – wie in den Office-Apps.
         var now = performance.now();
         var isDouble =
-          now - lastTap.t < 400 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 30;
+          now - lastTap.t < 500 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 40;
         lastTap = { t: isDouble ? 0 : now, x: s.start.clientX, y: s.start.clientY };
         // PDF: Text gibt es nur in Kommentaren/Textfeldern – Tastatur erst beim Doppeltippen.
         var wantKeyboard = (kind !== 'cell' && kind !== 'pdf') || isDouble;
         setKeyboard(wantKeyboard);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
+        // Doppeltippen markiert das Wort. Die Engine erkennt den Doppelklick selbst nur, wenn beide
+        // Klicks dicht beieinander liegen (öffnet sich dazwischen die Tastatur, klappt das nicht
+        // immer) – dann das Wort am Cursor direkt markieren.
+        if (isDouble && (kind === 'word' || kind === 'slide')) setTimeout(selectWordAtCursor, 40);
         // Der Editor scrollt beim Tippen evtl. seitlich zum Cursor – bei voller Breite zurück.
         setTimeout(keepAligned, 30);
         setTimeout(function () {
