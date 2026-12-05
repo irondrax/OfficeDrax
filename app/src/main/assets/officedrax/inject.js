@@ -213,14 +213,19 @@
     '#toolbar { z-index: 5 !important; background: transparent !important; }',
     '.toolbar { background: transparent !important; }',
     '.toolbar .box-tabs, .toolbar .box-tabs .extra, .toolbar .tabs { background-color: ' + (design.header || 'var(--toolbar-header-document, #2B579A)') + ' !important; }',
-    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 4px 14px rgba(0,0,0,.30) !important; }',
+    '.toolbar .box-controls { border-radius: 0 0 22px 22px !important; padding: 2px 0 !important; box-shadow: 0 7px 10px -6px rgba(0,0,0,.45) !important; }',
     '.toolbar .box-controls:before { display: none !important; }',
     'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
     // eingeklappt: nur die Reiterleiste – sie bekommt die runde Unterkante
     // (über die ganze Breite: .box-tabs, nicht nur die Liste der Reiter)
     '.toolbar.folded:not(.expanded) .box-tabs { border-radius: 0 0 22px 22px !important; overflow: hidden !important;',
-    '  box-shadow: 0 4px 14px rgba(0,0,0,.30) !important; }',
+    '  box-shadow: 0 7px 10px -6px rgba(0,0,0,.45) !important; }',
     '.toolbar .tabs { border-radius: 0 !important; }',
+    // Reiter über die ganze Breite der Leiste verteilen (passen sie nicht, bleibt sie wischbar)
+    '.toolbar .box-tabs .tabs { flex: 1 1 auto !important; min-width: 0 !important; }',
+    '.toolbar .tabs > ul { display: flex !important; width: 100% !important; }',
+    '.toolbar .tabs > ul > li { flex: 1 0 auto !important; text-align: center !important; }',
+    '.toolbar .tabs > ul > li > a { display: block !important; text-align: center !important; }',
     '.officedrax-compact .toolbar .box-controls { padding-top: 0 !important; }',
     // kein dunkler Streifen zwischen Werkzeugleiste und Dokument (Abstand der modernen Themes)
     '#viewport-vbox-layout > .layout-item.middle { padding-top: 0 !important; }',
