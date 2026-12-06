@@ -2,14 +2,14 @@
 <!-- Office-Farben der App (dunkel) -->
 <resources>
     <style name="ThemeOverlay.OfficeDrax.Accent.Office" parent="">
-        <item name="colorPrimary">#AFC6FF</item>
-        <item name="colorOnPrimary">#000000</item>
-        <item name="colorPrimaryContainer">#2C4374</item>
-        <item name="colorOnPrimaryContainer">#DCE3F2</item>
-        <item name="colorSecondary">#AFC6FF</item>
-        <item name="colorSecondaryContainer">#2C4374</item>
-        <item name="colorOnSecondaryContainer">#DCE3F2</item>
-        <item name="colorTertiary">#AFC6FF</item>
+        <item name="colorPrimary">#B7C4DE</item>
+        <item name="colorOnPrimary">#172033</item>
+        <item name="colorPrimaryContainer">@color/brand</item>
+        <item name="colorOnPrimaryContainer">#DDE3EF</item>
+        <item name="colorSecondary">#B7C4DE</item>
+        <item name="colorSecondaryContainer">@color/brand</item>
+        <item name="colorOnSecondaryContainer">#DDE3EF</item>
+        <item name="colorTertiary">#B7C4DE</item>
     </style>
     <!-- AMOLED: Hintergrund und Flächen tiefschwarz (nur mit Nachtmodus sinnvoll) -->
     <style name="ThemeOverlay.OfficeDrax.Amoled" parent="">
@@ -21,5 +21,39 @@
         <item name="colorSurfaceContainerHigh">#17171B</item>
         <item name="colorSurfaceContainerHighest">#1E1E23</item>
         <item name="android:windowBackground">#000000</item>
+    </style>
+    <!-- Cyberpunk: Neon-Gelb/Cyan/Rot auf Fast-Schwarz, abgeschrägte Ecken (nur mit Nachtmodus) -->
+    <style name="ThemeOverlay.OfficeDrax.Cyberpunk" parent="">
+        <item name="colorPrimary">@color/cyber_yellow</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="colorPrimaryContainer">@color/cyber_yellow</item>
+        <item name="colorOnPrimaryContainer">#000000</item>
+        <item name="colorSecondary">@color/cyber_cyan</item>
+        <item name="colorOnSecondary">#000000</item>
+        <item name="colorSecondaryContainer">#003C42</item>
+        <item name="colorOnSecondaryContainer">#B5FCFF</item>
+        <item name="colorTertiary">@color/cyber_red</item>
+        <item name="colorOnTertiary">#FFFFFF</item>
+        <item name="colorError">@color/cyber_red</item>
+        <item name="colorOnError">#FFFFFF</item>
+        <item name="colorOutline">#6E6A1E</item>
+        <item name="colorOutlineVariant">#2E2D18</item>
+        <item name="colorOnSurfaceVariant">#C9C6A8</item>
+        <item name="android:colorBackground">#0A0A12</item>
+        <item name="colorSurface">#0A0A12</item>
+        <item name="colorSurfaceContainerLowest">#05050A</item>
+        <item name="colorSurfaceContainerLow">#11111C</item>
+        <item name="colorSurfaceContainer">#161624</item>
+        <item name="colorSurfaceContainerHigh">#1C1C2D</item>
+        <item name="colorSurfaceContainerHighest">#232337</item>
+        <item name="android:windowBackground">#0A0A12</item>
+        <item name="shapeAppearanceCornerSmall">@style/ShapeAppearance.OfficeDrax.Cut</item>
+        <item name="shapeAppearanceCornerMedium">@style/ShapeAppearance.OfficeDrax.Cut</item>
+        <item name="shapeAppearanceCornerLarge">@style/ShapeAppearance.OfficeDrax.Cut</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/ShapeAppearance.OfficeDrax.Cut</item>
+    </style>
+    <style name="ShapeAppearance.OfficeDrax.Cut" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">10dp</item>
     </style>
 </resources>

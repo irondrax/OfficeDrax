@@ -30,6 +30,7 @@
     <string name="appearance_light">Hell</string>
     <string name="appearance_dark">Dunkel</string>
     <string name="appearance_amoled">AMOLED (Schwarz)</string>
+    <string name="appearance_cyberpunk">Cyberpunk (Neon)</string>
     <string name="appearance_system">System</string>
     <string name="more_options">Weitere Optionen</string>
     <string name="menu_about">Über OfficeDrax</string>

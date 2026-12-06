@@ -12,8 +12,8 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.radiobutton.MaterialRadioButton
 
 /**
- * Auswahl „Design“: Erscheinungsbild (Hell, Dunkel, AMOLED, System). Die Farben sind immer
- * die Office-Farben. [onChanged] baut die Activity neu auf (Dunkel ⇄ AMOLED).
+ * Auswahl „Design“: Erscheinungsbild (Hell, Dunkel, AMOLED, Cyberpunk, System). [onChanged]
+ * baut die Activity neu auf, wenn sich der Nachtmodus dabei nicht ändert (z. B. Dunkel ⇄ AMOLED).
  */
 class DesignSheet(
     private val activity: AppCompatActivity,
@@ -45,14 +45,17 @@ class DesignSheet(
             }
             button.setOnCheckedChangeListener { _, checked ->
                 if (checked && Design.appearance(prefs) != appearance) {
-                    val wasAmoled = Design.appearance(prefs) == Design.Appearance.AMOLED
                     prefs.appearance = appearance.name
-                    val mode = appearance.nightMode
-                    if (androidx.appcompat.app.AppCompatDelegate.getDefaultNightMode() != mode) {
-                        // Wechselt der Nachtmodus, baut Android die Activity selbst neu auf.
-                        Design.applyNightMode(prefs)
-                    } else if (wasAmoled || appearance == Design.Appearance.AMOLED) {
-                        // Dunkel ⇄ AMOLED: gleicher Nachtmodus, andere Flächen
+                    val nightBefore = Design.isNight(activity)
+                    val nightAfter = when (appearance.nightMode) {
+                        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES -> true
+                        androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO -> false
+                        else -> Design.isNight(android.content.res.Resources.getSystem().configuration)
+                    }
+                    // Wechselt der Nachtmodus, baut Android die Activity selbst neu auf.
+                    Design.applyNightMode(prefs)
+                    if (nightBefore == nightAfter) {
+                        // gleicher Nachtmodus, andere Farben (z. B. Dunkel ⇄ AMOLED ⇄ Cyberpunk)
                         dialog.dismiss()
                         onChanged()
                     }

@@ -109,9 +109,9 @@ class MainActivity : AppCompatActivity() {
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
         val header = findViewById<View>(R.id.appBar)
-        Design.paintBar(header, Design.barColor(this, prefs, null))
         // Unterkante der Kopfzeile abgerundet
         val radius = 24 * resources.displayMetrics.density
+        Design.paintHomeBar(header, prefs, radius)
         header.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
                 outline.setRoundRect(0, -radius.toInt(), view.width, view.height, radius)

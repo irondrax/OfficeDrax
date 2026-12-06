@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.OfficeDrax" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/brand_light</item>
+        <item name="colorPrimary">@color/brand</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#DCE3F2</item>
-        <item name="colorOnPrimaryContainer">#13203A</item>
-        <item name="colorSecondary">@color/brand_light</item>
+        <item name="colorPrimaryContainer">#D9DFEA</item>
+        <item name="colorOnPrimaryContainer">#172033</item>
+        <item name="colorSecondary">@color/brand</item>
         <item name="android:colorBackground">@color/surface_home</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

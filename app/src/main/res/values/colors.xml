@@ -2,7 +2,11 @@
 <resources>
     <!-- Markenfarbe und Farben der drei Dokumentarten (an Office/OnlyOffice angelehnt) -->
     <color name="brand">#2F3E5C</color>
-    <color name="brand_light">#4A6491</color>
+    <!-- Design „Cyberpunk“: Neon-Gelb, Cyan, Rot auf Fast-Schwarz -->
+    <color name="cyber_yellow">#FCEE0A</color>
+    <color name="cyber_cyan">#00F0FF</color>
+    <color name="cyber_red">#FF003C</color>
+    <color name="cyber_bar">#12121E</color>
     <color name="kind_word">#2B579A</color>
     <color name="kind_cell">#217346</color>
     <color name="kind_slide">#C43E1C</color>
