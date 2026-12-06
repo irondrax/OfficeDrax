@@ -1153,6 +1153,49 @@
       return true;
     }
 
+    // PDF: zuletzt angebotener Link (zum Öffnen von Sprungzielen im Dokument)
+    var pdfPending = null;
+
+    /** PDF: Link an dieser Stelle ({url, text, target}) oder null. */
+    function pdfLinkAt(p, target) {
+      var dr = viewer();
+      if (!dr || !dr.getPageLinkByMouse) return null;
+      try {
+        // Lage des Fingers an den Editor melden (er prüft Links an der letzten Mausposition)
+        fire('pointermove', p, target, -1, true);
+        var l = dr.getPageLinkByMouse();
+        if (l && typeof l.link === 'string' && l.link) {
+          if (l.link.charAt(0) === '#') {
+            pdfPending = { link: l };
+            return { url: '', text: '', target: 'Seite ' + (parseInt(l.link.substring(1), 10) + 1), noedit: true };
+          }
+          pdfPending = null;
+          return { url: l.link, text: '', target: '', noedit: true };
+        }
+        var an = dr.getPageAnnotByMouse && dr.getPageAnnotByMouse();
+        if (!an || !an.IsLink || !an.IsLink()) return null;
+        var lists = (an.GetListActions && an.GetListActions()) || [];
+        for (var i = 0; i < lists.length; i++) {
+          var acts = (lists[i].GetActions && lists[i].GetActions()) || lists[i].Actions || [];
+          for (var j = 0; j < acts.length; j++) {
+            var act = acts[j];
+            if (!act) continue;
+            var uri = (act.GetURI && act.GetURI()) || act.uri || act.url || act.URI || '';
+            if (typeof uri === 'string' && uri) {
+              pdfPending = null;
+              return { url: uri, text: '', target: '', noedit: true };
+            }
+            if (act.GetPageIdx && typeof act.Do === 'function') {
+              var pg = act.GetPageIdx();
+              pdfPending = { action: act };
+              return { url: '', text: '', target: pg >= 0 ? 'Seite ' + (pg + 1) : '', noedit: true };
+            }
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
     /** PowerPoint: Folie, auf die ein Sprung-Link zeigt (Index ab 0), oder -1. */
     function slideJumpIndex(url) {
       var a = editor();
@@ -1181,6 +1224,13 @@
       var a = editor();
       if (!a) return;
       try {
+        if (kind === 'pdf') {
+          var pp = pdfPending;
+          if (!pp) return;
+          if (pp.link) viewer().navigateToLink(pp.link);
+          else if (pp.action) pp.action.Do();
+          return;
+        }
         if (kind === 'slide') {
           var link = linkAtCursor();
           var n = link && link.jump ? slideJumpIndex(link.jump) : -1;
@@ -1409,6 +1459,20 @@
         var isDouble =
           now - lastTap.t < 500 && Math.hypot(s.start.clientX - lastTap.x, s.start.clientY - lastTap.y) < 40;
         lastTap = { t: isDouble ? 0 : now, x: s.start.clientX, y: s.start.clientY };
+        // PDF: Link angetippt → nicht anklicken (würde im Bearbeiten-Modus nur die Link-Fläche
+        // auswählen), sondern die App fragen, ob er geöffnet werden soll.
+        if (kind === 'pdf' && !toolActive()) {
+          var pl = pdfLinkAt(s.start, s.target);
+          if (pl) {
+            tapSeq++;
+            var pseq = tapSeq;
+            setKeyboard(false);
+            setTimeout(function () {
+              if (pseq === tapSeq) offerLink(pl);
+            }, 200);
+            return;
+          }
+        }
         // PDF: Text gibt es nur in Kommentaren/Textfeldern – Tastatur erst beim Doppeltippen.
         var wantKeyboard = (kind !== 'cell' && kind !== 'pdf') || isDouble;
         setKeyboard(wantKeyboard);

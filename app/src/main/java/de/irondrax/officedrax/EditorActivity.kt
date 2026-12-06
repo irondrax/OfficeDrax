@@ -561,7 +561,7 @@ class EditorActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-        if (!readOnly && !viewOnly) {
+        if (!readOnly && !viewOnly && !data.optBoolean("noedit")) {
             builder.setNeutralButton(R.string.link_edit) { _, _ ->
                 sendCommand(JSONObject().put("cmd", "link").put("action", "edit"))
             }
