@@ -17,6 +17,12 @@ module.exports = function start(port) {
       const c = path.extname(rel) ? [rel] : [rel + '.html', rel + '/index.html', rel];
       file = c.map(x => path.join(WWW, x)).find(x => fs.existsSync(x) && fs.statSync(x).isFile());
     }
+    // Ausgelagerte Schrift (in der App: Download, offline Ersatzschrift) – hier immer der Ersatz
+    if ((!file || !fs.existsSync(file)) && /^\/fonts\/[^/]+$/.test(p) && process.env.FONT_FALLBACK !== '0') {
+      const dir = path.join(WWW, 'fonts');
+      const first = fs.existsSync(dir) && fs.readdirSync(dir).sort()[0];
+      if (first) { file = path.join(dir, first); headers['Cache-Control'] = 'no-store'; }
+    }
     if (!file || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     const ext = file.split('.').pop();
     res.writeHead(200, { ...headers, 'Content-Type': mime[ext] || 'application/octet-stream' });

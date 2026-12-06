@@ -1,5 +1,6 @@
 package de.irondrax.officedrax
 
+import kotlin.math.roundToInt
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -363,9 +364,23 @@ class MainActivity : AppCompatActivity() {
         val capH = android.util.TypedValue.applyDimension(
             android.util.TypedValue.COMPLEX_UNIT_SP, 22f * 0.72f, resources.displayMetrics,
         )
-        val gap = (1.5f * resources.displayMetrics.density).toInt()
-        // „f“ ragt rechts über sein Feld hinaus: nach dem O und vor dem D etwas mehr Luft
-        fun span(res: Int, ratio: Float, left: Int = gap, right: Int = gap): android.text.style.ImageSpan {
+        // Abstände wie zwischen den übrigen Buchstaben: in der Systemschrift (auf Samsung-Geräten
+        // z. B. SamsungOne) messen, wie viel Luft zwischen den Buchstaben von „ffice“ und „rax“
+        // liegt, und O bzw. D genauso weit vom Nachbarbuchstaben setzen.
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 22f, resources.displayMetrics)
+            typeface = android.graphics.Typeface.DEFAULT
+        }
+        val bounds = android.graphics.Rect()
+        fun inkLeft(c: String): Float { paint.getTextBounds(c, 0, 1, bounds); return bounds.left.toFloat() }
+        fun inkRightSpace(c: String): Float { paint.getTextBounds(c, 0, 1, bounds); return paint.measureText(c) - bounds.right }
+        val pairs = listOf("fi", "ic", "ce", "ra", "ax")
+        val letterGap = pairs.map { inkRightSpace(it.substring(0, 1)) + inkLeft(it.substring(1, 2)) }.average().toFloat()
+        // Runde Formen wirken näher als gerade – ein halbes dp Ausgleich
+        val optical = 0.5f * resources.displayMetrics.density
+        val oRight = (letterGap - inkLeft("f") + optical).roundToInt().coerceAtLeast(0)
+        val dLeft = (letterGap - inkRightSpace("e")).roundToInt().coerceAtLeast(0)
+        fun span(res: Int, ratio: Float, left: Int, right: Int): android.text.style.ImageSpan {
             val d = ContextCompat.getDrawable(this, res)!!.mutate()
             val h = capH.toInt()
             val w = (capH * ratio).toInt()
@@ -381,8 +396,8 @@ class MainActivity : AppCompatActivity() {
         val logoInset = android.graphics.drawable.InsetDrawable(logo, 0, 0, rightGap, 0)
         logoInset.setBounds(0, 0, logoW + rightGap, capH.toInt())
         out.setSpan(android.text.style.ImageSpan(logoInset, android.text.style.ImageSpan.ALIGN_BASELINE), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        out.setSpan(span(R.drawable.ic_wordmark_o, 1f, right = gap * 2 + 2), 1, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f, left = gap * 3), 7, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_o, 1f, left = 0, right = oRight), 1, 2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(span(R.drawable.ic_wordmark_d, 27f / 32f, left = dLeft, right = 0), 7, 8, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         return out
     }
 

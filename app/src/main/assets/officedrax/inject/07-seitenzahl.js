@@ -5,7 +5,6 @@
    * Dazu ein Schnellscroll-Griff am rechten Rand für lange Dokumente.
    */
   var pageInfo = { current: 0, count: 0, shown: false };
-  var lastPageSent = null;
   function installPageInfo() {
     var pill = null;
     // Sichtbare Seite: die mit dem größten sichtbaren Anteil (Seitenlage in CSS-Pixeln der Ansicht)
@@ -79,7 +78,7 @@
         document.body.appendChild(pill);
       }
       var a = window.Asc && Asc.editor;
-      var show = !!(a && a.isDocumentLoadComplete) && pageInfo.count > 0 && !readerOn();
+      var show = !!(a && a.isDocumentLoadComplete) && pageInfo.count > 0 && !readerOn() && !fullDialogOpen;
       var text = Math.min(Math.max(pageInfo.current, 1), pageInfo.count) + ' / ' + pageInfo.count;
       if (pill.textContent !== text) pill.textContent = text;
       var b = bottomOffset() + 'px';
@@ -91,16 +90,7 @@
       if (pill.style.pointerEvents !== pe) pill.style.pointerEvents = pe;
       if (!show && panel) closeGoto();
       pageInfo.shown = show;
-      // Seitenzahl auch an die App (Info-Leiste im Vollbild)
-      var pageKey = show ? text : '';
-      if (pageKey !== lastPageSent) {
-        lastPageSent = pageKey;
-        try {
-          var nat = window.top.OfficeDraxNative;
-          if (nat) nat.onEvent('page', JSON.stringify({ text: pageKey }));
-        } catch (e) {}
-      }
-      updateHandle(!!(a && a.isDocumentLoadComplete) && !(kind === 'pdf' && readerOn()));
+      updateHandle(!!(a && a.isDocumentLoadComplete) && !(kind === 'pdf' && readerOn()) && !fullDialogOpen);
     }
 
     // ---- Gehe zu Seite: Antippen der Seitenzahl öffnet ein kleines Eingabefeld ----------

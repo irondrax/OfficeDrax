@@ -37,6 +37,7 @@
   }
   function applyHeaderHeight() {
     applyCanvasColor();
+    if (isEmbeddedEditor) return;
     try {
       var t = document.getElementById('toolbar');
       var mid = document.querySelector('.layout-item.middle');
@@ -181,6 +182,7 @@
     ensureStyle();
     document.addEventListener('DOMContentLoaded', ensureStyle);
     installFloatingMenus();
+    installDialogFit();
     every(ensureStyle, 700);
 
     patchToolbarOverflow();

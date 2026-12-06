@@ -132,7 +132,6 @@ class EditorActivity : AppCompatActivity() {
     private var mobileView = false
     private var fullscreen = false
     private lateinit var fullscreenInfo: View
-    private var pageText = ""
     private var jsErrorsNoted = 0
 
     /** Dateiname (mit und ohne Endung) – kommt nie in den Fehlerbericht. */
@@ -691,10 +690,6 @@ class EditorActivity : AppCompatActivity() {
                 mobileView = data.optBoolean("on")
                 updateUi()
             }
-            "page" -> {
-                pageText = data.optString("text")
-                updateFullscreenInfo()
-            }
             "history" -> {
                 canUndo = data.optBoolean("undo")
                 canRedo = data.optBoolean("redo")
@@ -990,10 +985,6 @@ class EditorActivity : AppCompatActivity() {
         if (!fullscreen || !::kind.isInitialized) return
         findViewById<TextView>(R.id.fullscreenTitle).text =
             (if (dirty) "● " else "") + Formats.baseName(docName)
-        findViewById<TextView>(R.id.fullscreenPage).apply {
-            text = if (pageText.isEmpty()) "" else getString(R.string.fullscreen_page, pageText.replace(" ", ""))
-            visibility = if (pageText.isEmpty()) View.GONE else View.VISIBLE
-        }
     }
 
     private fun startBatteryUpdates() {

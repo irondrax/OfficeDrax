@@ -119,6 +119,93 @@
       };
     }
 
+    /** Word/PowerPoint: ausgewählte Formen, Bilder, Diagramme (leer, wenn keine). */
+    function selectedDrawings() {
+      try {
+        var d = editor().WordControl.m_oLogicDocument;
+        if (kind === 'word') return (d.DrawingObjects && d.DrawingObjects.selectedObjects) || [];
+        var slide = d.GetCurrentSlide && d.GetCurrentSlide();
+        return (slide && slide.graphicObjects && slide.graphicObjects.selectedObjects) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    /** Umriss eines ausgewählten Objekts in Fensterkoordinaten (oder null). */
+    function drawingRect(o) {
+      try {
+        var dd = editor().WordControl.m_oDrawingDocument;
+        var b = o.bounds;
+        if (!b || !(b.r > b.l)) return null;
+        var page = kind === 'word' ? (o.parent && o.parent.PageNum) || o.selectStartPage || 0 : 0;
+        var a = dd.ConvertCoordsToCursorWR(b.l, b.t, page);
+        var z = dd.ConvertCoordsToCursorWR(b.r, b.b, page);
+        // relativ zur Zeichenfläche
+        var m = document.getElementById('id_main').getBoundingClientRect();
+        return { l: a.X + m.left, t: a.Y + m.top, r: z.X + m.left, b: z.Y + m.top };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /** Mauszeiger, den der Editor über dieser Stelle zeigt (er verrät, was dort liegt). */
+    function hoverCursor(p, target) {
+      fire('pointermove', p, target, -1, true);
+      var el = document.elementFromPoint(p.clientX, p.clientY) || target;
+      for (var n = el; n && n !== document.body; n = n.parentElement) {
+        var c = n.style && n.style.cursor;
+        if (c && c !== 'default' && c !== 'auto') return c;
+      }
+      return '';
+    }
+
+    /**
+     * Word/PowerPoint: Liegt der Finger auf einer ausgewählten Form (oder einem Bild, Diagramm)
+     * bzw. in der Nähe eines ihrer Anfasser? Dann verschiebt, vergrößert oder dreht die Geste die
+     * Form, statt zu scrollen. Die Anfasser sind für den Finger winzig: Rund um die Berührung wird
+     * nach einem gesucht und die Geste genau darauf gelegt.
+     * Rückgabe: null (nein) oder {dx, dy} (Versatz zum Anfasser, 0/0 = direkt).
+     */
+    function drawingGrab(p, target) {
+      var sel = selectedDrawings();
+      if (!sel.length) return null;
+      // Ecken/Kanten (n-resize … se-resize) und Drehpunkt (crosshair) – nicht die Spalten- und
+      // Zeilengrenzen von Tabellen (col-/row-resize)
+      var HANDLE = /(^|\s)[nsew]{1,2}-resize|crosshair/;
+      var best = null;
+      var probes = [[0, 0]];
+      [12, 24].forEach(function (r) {
+        for (var k = 0; k < 8; k++) {
+          var w = (k * Math.PI) / 4;
+          probes.push([Math.round(r * Math.cos(w)), Math.round(r * Math.sin(w))]);
+        }
+      });
+      var here = '';
+      for (var i = 0; i < probes.length; i++) {
+        var q = shifted(p, { dx: probes[i][0], dy: probes[i][1] });
+        var c = hoverCursor(q, target);
+        if (i === 0) here = c;
+        if (HANDLE.test(c)) {
+          best = { dx: probes[i][0], dy: probes[i][1] };
+          break; // Probepunkte sind nach Abstand sortiert: der erste Treffer ist der nächste
+        }
+      }
+      if (best) {
+        hoverCursor(shifted(p, best), target);
+        return best;
+      }
+      if (!/move|grab/.test(here)) return null;
+      // „Verschieben“ zeigt der Editor auch über nicht ausgewählten Formen – nur die ausgewählte
+      // soll sich bewegen, sonst wird gescrollt.
+      for (var j = 0; j < sel.length; j++) {
+        var r = drawingRect(sel[j]);
+        if (r && p.clientX >= r.l - 6 && p.clientX <= r.r + 6 && p.clientY >= r.t - 6 && p.clientY <= r.b + 6) {
+          return { dx: 0, dy: 0 };
+        }
+      }
+      return null;
+    }
+
     function onSelectedObject(p, target) {
       if (kind !== 'pdf') return false;
       var a = editor();
@@ -704,6 +791,9 @@
     }
 
     function beginPinch(a, b) {
+      // Zoomen öffnet keine Tastatur: Der Editor fokussiert beim Neuzeichnen sein Eingabefeld –
+      // ist die Tastatur zu, bleibt sie zu (ist sie offen, bleibt sie offen).
+      if (!keyboardOpen()) setKeyboard(false);
       var el = zoomSurface();
       if (!el) return;
       var rect = el.getBoundingClientRect();
@@ -860,6 +950,7 @@
       var p = pinch;
       pinch = null;
       if (!p) return;
+      if (!keyboardOpen()) setKeyboard(false);
       if (p.raf) cancelAnimationFrame(p.raf);
       if (p.reader) {
         // Mobilansicht: zwei Finger ändern die Schriftgröße (Schritte von etwa 25 %).
@@ -1063,7 +1154,10 @@
         // PDF: Stift/Textmarker aktiv oder Finger auf ausgewähltem Objekt → direkt an den Editor.
         var tool = toolActive();
         var snap = tool ? null : kind === 'pdf' ? handleSnap(p) : null;
-        if (tool || onSelectedObject(shifted(p, snap), e.target)) {
+        // Word/PowerPoint: ausgewählte Form verschieben, vergrößern oder drehen
+        var grab = kind === 'word' || kind === 'slide' ? drawingGrab(p, e.target) : null;
+        if (grab) snap = grab.dx || grab.dy ? grab : null;
+        if (tool || grab || onSelectedObject(shifted(p, snap), e.target)) {
           state.mode = 'direct';
           state.offset = snap;
           setKeyboard(false);

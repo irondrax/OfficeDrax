@@ -18,6 +18,15 @@
   window.__officedraxInjected = true;
 
   var isVendorFrame = window.name === 'frameEditor';
+  // Eingebetteter Editor im Editor (Diagrammdaten, OLE-Tabelle, Serienbrief): eigene, schlichte
+  // Werkzeugleiste ohne Reiter – deren Höhe nicht anpassen.
+  var isEmbeddedEditor = (function () {
+    try {
+      return isVendorFrame && window.parent !== window && window.parent.name === 'frameEditor';
+    } catch (e) {
+      return false;
+    }
+  })();
   var isEditorPage = !isVendorFrame && window.top !== window && /^\/editor/.test(location.pathname);
   // Art des Editors im OnlyOffice-Frame: word | cell | slide | pdf
   var kind = /spreadsheeteditor/.test(location.pathname)

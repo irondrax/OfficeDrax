@@ -109,7 +109,6 @@
     <string name="settings_default_hint">Office-, PDF- und Pages-Dateien mit OfficeDrax öffnen</string>
     <string name="action_find">Im Dokument suchen</string>
     <string name="action_fullscreen">Vollbild</string>
-    <string name="fullscreen_page">Seite %1$s</string>
     <string name="font_downloading">Schrift für asiatische Zeichen wird geladen …</string>
     <string name="diag_title">Fehlerbericht</string>
     <string name="diag_hint">Technische Angaben zu Abstürzen und Fehlern – ohne Dokumentinhalte und Dateinamen</string>

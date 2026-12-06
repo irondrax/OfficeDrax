@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -73,11 +74,31 @@ class AppServer(private val context: Context) {
             val name = rel.removePrefix("fonts/")
             if (fonts.isOnDemand(name)) {
                 fonts.get(name)?.let { return ok("application/octet-stream", FileInputStream(it)) }
+                // Offline o. Ä.: eine mitgelieferte Schrift als Ersatz, sonst meldet der Editor
+                // „Schriftarten nicht hochgeladen“ (z. B. der Diagramm-Editor, der beim Start
+                // auch asiatische Schriften lädt). Nicht zwischenspeichern – beim nächsten Mal
+                // soll wieder die echte Schrift versucht werden.
+                fallbackFont()?.let {
+                    return ok("application/octet-stream", it, mapOf("Cache-Control" to "no-store"))
+                }
             }
         }
         Log.d(TAG, "404 $path")
         return status(404, "Not Found")
     }
+
+    /** Irgendeine mitgelieferte Schriftdatei der Engine (als Ersatz für eine fehlende). */
+    private fun fallbackFont(): InputStream? {
+        val name = fallbackFontName ?: try {
+            context.assets.list("www/fonts")?.sorted()?.firstOrNull { !fonts.isOnDemand(it) }
+        } catch (_: IOException) {
+            null
+        }?.also { fallbackFontName = it } ?: return null
+        return openAsset("www/fonts/$name")
+    }
+
+    @Volatile
+    private var fallbackFontName: String? = null
 
     private fun serveAsset(assetPath: String): WebResourceResponse {
         val stream = openAsset(assetPath) ?: return status(404, "Not Found")
