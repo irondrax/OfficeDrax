@@ -1100,6 +1100,142 @@
       } catch (e) {}
     }
 
+    // ---- Links ---------------------------------------------------------------
+
+    var linkOffered = 0;
+    var tapSeq = 0;
+
+    /** Link an der Cursorstelle (nach dem Antippen) oder null. */
+    function linkAtCursor() {
+      var a = editor();
+      if (!a) return null;
+      try {
+        if (kind === 'cell') {
+          var info = a.asc_getCellInfo && a.asc_getCellInfo();
+          var h = info && info.asc_getHyperlink && info.asc_getHyperlink();
+          if (!h) return null;
+          var u = (h.asc_getHyperlinkUrl && h.asc_getHyperlinkUrl()) || '';
+          var loc = (h.asc_getLocation && h.asc_getLocation()) || '';
+          // Verweise innerhalb der Mappe führt die Tabelle beim Antippen selbst aus
+          if (!u) return null;
+          return { url: u, text: (h.asc_getText && h.asc_getText()) || '', target: loc };
+        }
+        var d = a.WordControl && a.WordControl.m_oLogicDocument;
+        if (d && d.IsSelectionUse && d.IsSelectionUse() && d.GetSelectedText && d.GetSelectedText(false)) return null;
+        var els = typeof a.getSelectedElements === 'function' ? a.getSelectedElements(true) : [];
+        for (var i = 0; i < (els || []).length; i++) {
+          if (els[i].get_ObjectType() !== Asc.c_oAscTypeSelectElement.Hyperlink) continue;
+          var v = els[i].get_ObjectValue();
+          if (!v) continue;
+          var url = (v.get_Value && v.get_Value()) || '';
+          // PowerPoint: Sprung zu einer Folie
+          if (/^ppaction:\/\//i.test(url)) {
+            var label = slideJumpLabel(url);
+            if (!label) continue;
+            return { url: '', text: (v.get_Text && v.get_Text()) || '', target: label, jump: url };
+          }
+          // Sprungziel im Dokument (Textmarke, Überschrift, Dokumentanfang)
+          var anchor = (v.get_Bookmark && v.get_Bookmark()) || '';
+          var heading = v.get_Heading && v.get_Heading();
+          var top = v.is_TopOfDocument && v.is_TopOfDocument();
+          if (!url && !anchor && !heading && !top) continue;
+          return { url: url, text: (v.get_Text && v.get_Text()) || '', target: anchor || (heading || top ? '#' : '') };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function offerLink(link) {
+      try {
+        var n = window.top.OfficeDraxNative;
+        if (n) n.onEvent('link', JSON.stringify(link));
+      } catch (e) {}
+      return true;
+    }
+
+    /** PowerPoint: Folie, auf die ein Sprung-Link zeigt (Index ab 0), oder -1. */
+    function slideJumpIndex(url) {
+      var a = editor();
+      var cur = a.getCurrentPage ? a.getCurrentPage() : 0;
+      var count = a.getCountPages ? a.getCountPages() : 0;
+      var m = /hlinksldjumpslide(\d+)/i.exec(url);
+      var n = m ? parseInt(m[1], 10)
+        : /jump=firstslide/i.test(url) ? 0
+          : /jump=lastslide/i.test(url) ? count - 1
+            : /jump=nextslide/i.test(url) ? cur + 1
+              : /jump=previousslide/i.test(url) ? cur - 1 : -1;
+      return n >= 0 && n < count ? n : -1;
+    }
+
+    function slideJumpLabel(url) {
+      try {
+        var n = slideJumpIndex(url);
+        return n >= 0 ? 'Folie ' + (n + 1) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    /** Sprungziel im Dokument ansteuern (Textmarke, Dokumentanfang, Folie). */
+    function followLink() {
+      var a = editor();
+      if (!a) return;
+      try {
+        if (kind === 'slide') {
+          var link = linkAtCursor();
+          var n = link && link.jump ? slideJumpIndex(link.jump) : -1;
+          if (n >= 0) a.goToPage(n);
+          return;
+        }
+        var d = a.WordControl && a.WordControl.m_oLogicDocument;
+        var h = d && d.IsCursorInHyperlink && d.IsCursorInHyperlink(false);
+        if (!h) return;
+        if (h.IsTopOfDocument && h.IsTopOfDocument()) {
+          d.MoveCursorToStartOfDocument();
+        } else {
+          var name = h.GetAnchor && h.GetAnchor();
+          var bm = name && d.BookmarksManager && d.BookmarksManager.GetBookmarkByName(name);
+          if (bm && bm[0]) bm[0].GoToBookmark();
+        }
+        if (d.UpdateSelection) d.UpdateSelection();
+        if (d.UpdateInterface) d.UpdateInterface();
+      } catch (e) {}
+    }
+
+    /** „Link bearbeiten“-Fenster der Engine (Adresse und angezeigter Text). */
+    function editLink() {
+      try {
+        if (window.DE) {
+          var links = DE.getController('Links');
+          if (links && links.onHyperlinkClick) return links.onHyperlinkClick();
+        }
+        if (window.PE) {
+          var tb = PE.getController('Toolbar');
+          if (tb && tb.onHyperlinkClick) return tb.onHyperlinkClick(tb.toolbar && tb.toolbar.btnInsertHyperlink);
+        }
+      } catch (e) {}
+      var b = document.querySelector('#tlbtn-insertlink button, #slot-btn-inshyperlink button, .slot-inshyperlink button');
+      if (b) b.click();
+    }
+
+    // Tabellen öffnen einen Link schon beim einfachen Klicken (window.open). Beim Antippen
+    // fragt stattdessen die App – das direkte Öffnen genau dieses Links unterdrücken.
+    if (kind === 'cell') {
+      var origOpen = window.open;
+      window.open = function (u) {
+        if (Date.now() - lastUserTouch < 1500) {
+          var cur = linkAtCursor();
+          if (cur && cur.url && String(u || '') === cur.url) return null;
+        }
+        return origOpen.apply(window, arguments);
+      };
+    }
+
+    window.__officedraxLink = function (action) {
+      if (action === 'edit') editLink();
+      else if (action === 'follow') followLink();
+    };
+
     function swallow(e) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -1287,9 +1423,27 @@
         setTimeout(function () {
           if (window.__officedraxSeedContext) window.__officedraxSeedContext();
         }, 80);
+        // Link angetippt (nicht beim Doppeltippen – das markiert bzw. bearbeitet)? Dann fragt die App,
+        // ob er geöffnet oder bearbeitet werden soll – und die Tastatur bleibt zu.
+        tapSeq++;
+        var linkCheck = !isDouble && (kind === 'word' || kind === 'slide' || kind === 'cell');
+        if (linkCheck) {
+          var seq = tapSeq;
+          setTimeout(function () {
+            var link = linkAtCursor();
+            if (!link) return;
+            setKeyboard(false);
+            linkOffered = performance.now();
+            // erst nach der Doppeltipp-Zeit fragen: zweimal Tippen markiert bzw. bearbeitet
+            setTimeout(function () {
+              if (seq === tapSeq) offerLink(link);
+            }, 330);
+          }, 40);
+        }
         // Tastatur über die App öffnen (Android zeigt sie hier nicht von selbst)
         if (wantKeyboard && !keyboardOpen()) {
           setTimeout(function () {
+            if (linkOffered && performance.now() - linkOffered < 400) return;
             try {
               var n = window.top.OfficeDraxNative;
               var act = document.activeElement;

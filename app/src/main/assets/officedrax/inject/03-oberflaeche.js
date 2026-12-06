@@ -18,6 +18,9 @@
     '#slot-btn-save, #slot-btn-print, #slot-btn-copy, #slot-btn-paste, #slot-btn-cut, #slot-btn-copystyle,',
     '#slot-btn-select-all, #slot-btn-selectall, #slot-btn-hand-tool, #slot-btn-select-tool,',
     '#slot-btn-undo, #slot-btn-redo { display: none !important; }',
+    // Hinweis „Strg+Klick folgt dem Link“: passt nicht zum Touch-Bedienkonzept (Antippen fragt
+    // nach Öffnen/Bearbeiten) und bleibt ohne Maus stehen – er würde das nächste Antippen schlucken.
+    '.tooltip.link-tooltip { display: none !important; }',
     // Suche im Dokument: Menü ⋮ der App statt Lupe in der Reiterleiste
     '#slot-btn-search { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; opacity: 0 !important; pointer-events: none !important; }',
     // Werkzeugleiste immer auf voller Breite und ohne abgerundete „Karte“ (moderne Themes wie

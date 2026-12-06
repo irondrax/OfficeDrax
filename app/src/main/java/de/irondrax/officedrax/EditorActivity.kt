@@ -535,6 +535,61 @@ class EditorActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Link im Dokument angetippt: öffnen (Browser bzw. Sprung im Dokument) oder bearbeiten.
+     */
+    private fun showLinkDialog(data: JSONObject) {
+        if (isFinishing) return
+        val url = data.optString("url").trim()
+        val text = data.optString("text").trim()
+        val internal = url.isEmpty()
+        val target = when {
+            !internal -> url
+            // interne Namen wie „_top“ oder „_Toc123“ nicht anzeigen
+            data.optString("target").let { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("_") } ->
+                getString(R.string.link_in_document_named, data.optString("target"))
+            else -> getString(R.string.link_in_document)
+        }
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(if (text.isNotEmpty() && text != url) text else getString(R.string.link_title))
+            .setMessage(target)
+            .setPositiveButton(R.string.link_open) { _, _ ->
+                if (internal) {
+                    sendCommand(JSONObject().put("cmd", "link").put("action", "follow"))
+                } else {
+                    openLink(url)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+        if (!readOnly && !viewOnly) {
+            builder.setNeutralButton(R.string.link_edit) { _, _ ->
+                sendCommand(JSONObject().put("cmd", "link").put("action", "edit"))
+            }
+        }
+        builder.show()
+    }
+
+    /** Adresse aus einem Dokument im Browser (bzw. Mail-/Telefon-App) öffnen. */
+    private fun openLink(raw: String) {
+        // „www.beispiel.de“ ohne Schema → https; E-Mail-Adresse ohne „mailto:“ → mailto
+        val fixed = when {
+            Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(raw) -> raw
+            Regex("^[^@\\s/]+@[^@\\s/]+\\.[a-zA-Z]{2,}$").matches(raw) -> "mailto:$raw"
+            else -> "https://$raw"
+        }
+        val uri = Uri.parse(fixed)
+        val scheme = uri.scheme?.lowercase()
+        if (scheme !in setOf("http", "https", "mailto", "tel")) {
+            Toast.makeText(this, R.string.link_unsupported, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.link_no_app, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun openExternal(url: Uri) {
         val scheme = url.scheme?.lowercase() ?: return
         if (scheme !in setOf("http", "https", "mailto", "tel")) return
@@ -690,6 +745,7 @@ class EditorActivity : AppCompatActivity() {
                 mobileView = data.optBoolean("on")
                 updateUi()
             }
+            "link" -> showLinkDialog(data)
             "history" -> {
                 canUndo = data.optBoolean("undo")
                 canRedo = data.optBoolean("redo")

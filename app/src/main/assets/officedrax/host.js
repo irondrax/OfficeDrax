@@ -239,6 +239,12 @@
             if (hw && hw.__officedraxHistory) hw.__officedraxHistory(c.cmd);
           } catch (e) {}
           break;
+        case 'link':
+          try {
+            var lw = vendorWindow();
+            if (lw && lw.__officedraxLink) lw.__officedraxLink(c.action);
+          } catch (e) {}
+          break;
         case 'repaint':
           try {
             var vw = vendorWindow();

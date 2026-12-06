@@ -87,6 +87,13 @@
     <string name="unsaved_save">Speichern</string>
     <string name="unsaved_discard">Verwerfen</string>
     <string name="cancel">Abbrechen</string>
+    <string name="link_title">Link</string>
+    <string name="link_open">Öffnen</string>
+    <string name="link_edit">Bearbeiten</string>
+    <string name="link_in_document">Verweist auf eine Stelle in diesem Dokument.</string>
+    <string name="link_in_document_named">Verweist auf „%1$s“ in diesem Dokument.</string>
+    <string name="link_unsupported">Diese Art von Link kann nicht geöffnet werden.</string>
+    <string name="link_no_app">Keine App zum Öffnen dieses Links gefunden.</string>
     <string name="ok">OK</string>
 
     <string name="save_as_title">Speichern unter – Format wählen</string>
