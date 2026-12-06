@@ -71,12 +71,16 @@ class UpdateSheet(
             setTextAppearanceAttr(com.google.android.material.R.attr.textAppearanceTitleSmall)
         }
         root.addView(status)
+        // Versionshinweise: zunächst nur ein paar Zeilen (Antippen zeigt alles) – der
+        // Installieren-Knopf muss immer erreichbar bleiben.
         notes = TextView(ctx).apply {
             setPadding(0, dp(6), 0, 0)
             setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
             visibility = View.GONE
+            maxLines = NOTES_LINES
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setOnClickListener { maxLines = if (maxLines == NOTES_LINES) Int.MAX_VALUE else NOTES_LINES }
         }
-        root.addView(notes)
         progress = LinearProgressIndicator(ctx).apply {
             isIndeterminate = true
             visibility = View.GONE
@@ -91,6 +95,7 @@ class UpdateSheet(
         root.addView(action, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(12)
         })
+        root.addView(notes)
 
         // ---- automatisch prüfen
         root.addView(MaterialSwitch(ctx).apply {
@@ -136,7 +141,8 @@ class UpdateSheet(
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(tokenButtons)
 
-        dialog.setContentView(root)
+        // Auf kleinen Bildschirmen (oder mit Tastatur) scrollbar
+        dialog.setContentView(androidx.core.widget.NestedScrollView(ctx).apply { addView(root) })
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
 
@@ -295,5 +301,8 @@ class UpdateSheet(
     companion object {
         /** Platzhalter im Feld, wenn bereits ein Token gespeichert ist (das Token selbst wird nie angezeigt). */
         private const val PLACEHOLDER = "••••••••••••"
+
+        /** So viele Zeilen der Versionshinweise sind ohne Antippen zu sehen. */
+        private const val NOTES_LINES = 6
     }
 }
