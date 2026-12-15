@@ -254,6 +254,12 @@ else
 fi
 rm -rf "$PREV"
 
+# Startseite ohne Dialog (Bildschirmfoto fürs Log).
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity >/dev/null
+sleep 4
+adb exec-out screencap -p > "$OUT/home.png"
+
 # Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/null

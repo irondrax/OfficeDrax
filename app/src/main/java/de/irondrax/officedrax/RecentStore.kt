@@ -42,6 +42,10 @@ class RecentStore(context: Context) {
 
     fun remove(uri: String) = save(list().filterNot { it.uri == uri })
 
+    /** Entfernten Eintrag wiederherstellen (Rückgängig). */
+    fun restore(doc: RecentDoc) =
+        save((list().filterNot { it.uri == doc.uri } + doc).sortedByDescending { it.lastOpened }.take(MAX))
+
     fun clear() = sp.edit().remove(KEY).apply()
 
     private fun save(entries: List<RecentDoc>) {

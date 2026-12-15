@@ -359,6 +359,31 @@
       } catch (e) {}
     }
 
+    /** PDF-Seite um 90° oder 270° gedreht? */
+    function pdfLandscape(dr, i) {
+      try {
+        return !!dr.isLandscapePage(i);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /** Sichtbare Breite/Höhe einer gezeichneten PDF-Seite (drawingPages zählt ungedreht). */
+    function pdfBox(dr, i) {
+      var pg = dr.drawingPages[i];
+      if (!pg) return null;
+      return pdfLandscape(dr, i) ? { w: pg.H, h: pg.W } : { w: pg.W, h: pg.H };
+    }
+
+    /** Drehung einer PDF-Seite in Grad (0, 90, 180, 270). */
+    function pdfRotation(dr, i) {
+      try {
+        return ((dr.getPageRotate(i) || 0) % 360 + 360) % 360;
+      } catch (e) {
+        return 0;
+      }
+    }
+
     /** Zoom, bei dem die Seite/Folie genau die Bildschirmbreite füllt (Word/PowerPoint). */
     function fitZoom() {
       var a = editor();
@@ -369,7 +394,8 @@
         var widest = 0;
         for (var i = 0; i < dr.file.pages.length; i++) {
           var pg = dr.file.pages[i];
-          widest = Math.max(widest, (pg.W * 96) / (pg.Dpi || 72));
+          // um 90°/270° gedrehte Seiten (Querformat per Seitendrehung) stehen quer: Breite = Höhe
+          widest = Math.max(widest, ((pdfLandscape(dr, i) ? pg.H : pg.W) * 96) / (pg.Dpi || 72));
         }
         return widest > 0 ? (100 * dr.width) / widest : null;
       }
@@ -481,22 +507,33 @@
           var data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
           var cw = c.width;
           var ch = c.height;
-          var colInk = new Uint16Array(cw);
+          // Die Seite wird ungedreht gezeichnet; bei 90°/270° liegen die Ränder der
+          // Bildschirmansicht oben/unten im Bild.
+          var rot = pdfRotation(dr, idx[k]);
+          var side = rot === 90 || rot === 270;
+          var len = side ? ch : cw;
+          var ink = new Uint16Array(len);
           for (var y = 0; y < ch; y++) {
             for (var x = 0; x < cw; x++) {
               var o = (y * cw + x) * 4;
-              if (data[o] < 230 || data[o + 1] < 230 || data[o + 2] < 230) colInk[x]++;
+              if (data[o] < 230 || data[o + 1] < 230 || data[o + 2] < 230) ink[side ? y : x]++;
             }
           }
           // einzelne Staubpunkte (Scans) ignorieren
-          var need = Math.max(1, Math.round(ch * 0.004));
+          var need = Math.max(1, Math.round((side ? cw : ch) * 0.004));
           var l = -1;
           var r = -1;
-          for (x = 0; x < cw; x++) if (colInk[x] >= need) { l = x; break; }
-          for (x = cw - 1; x >= 0; x--) if (colInk[x] >= need) { r = x; break; }
+          for (x = 0; x < len; x++) if (ink[x] >= need) { l = x; break; }
+          for (x = len - 1; x >= 0; x--) if (ink[x] >= need) { r = x; break; }
           if (l < 0 || r <= l) continue;
-          minL = Math.min(minL, l / cw);
-          maxR = Math.max(maxR, (r + 1) / cw);
+          // 90° im Uhrzeigersinn: der untere Rand liegt links; 180°: links und rechts vertauscht
+          if (rot === 90 || rot === 180) {
+            var t0 = l;
+            l = len - 1 - r;
+            r = len - 1 - t0;
+          }
+          minL = Math.min(minL, l / len);
+          maxR = Math.max(maxR, (r + 1) / len);
         } catch (e) {}
       }
       var m = null;
@@ -539,10 +576,11 @@
       if (kind === 'pdf') {
         try {
           var dr = viewer();
-          var pg = dr && dr.drawingPages && dr.drawingPages[dr.startVisiblePage || 0];
+          var first = dr && dr.startVisiblePage || 0;
+          var pg = dr && dr.drawingPages && dr.drawingPages[first];
           if (!m || !pg || !apis.h) return;
           // linke Kante des Inhalts an den linken Bildrand
-          var off = pg.X - (dr.scrollX || 0) + m.l * pg.W;
+          var off = pg.X - (dr.scrollX || 0) + m.l * pdfBox(dr, first).w;
           if (Math.abs(off) > 0.5) apis.h.scrollByX(off);
         } catch (e) {}
         return;
@@ -884,9 +922,10 @@
           var pages = dr.drawingPages;
           for (var k = 0; k < pages.length; k++) {
             var pg = pages[k];
+            var box = pdfBox(dr, k);
             var top = pg.Y - dr.scrollY;
-            if (p.fy <= top + pg.H + dr.betweenPages / 2 || k === pages.length - 1) {
-              return { page: k, rx: (p.fx - (pg.X - dr.scrollX)) / pg.W, ry: (p.fy - top) / pg.H, w: pg.W };
+            if (p.fy <= top + box.h + dr.betweenPages / 2 || k === pages.length - 1) {
+              return { page: k, rx: (p.fx - (pg.X - dr.scrollX)) / box.w, ry: (p.fy - top) / box.h, w: box.w };
             }
           }
         }
@@ -920,13 +959,15 @@
           var place = function () {
             var pg = dr.drawingPages[anchor.page];
             if (!pg) return;
+            var box = pdfBox(dr, anchor.page);
             var apis = scrollApis();
-            var wantY = pg.Y + anchor.ry * pg.H - p.fy;
+            var wantY = pg.Y + anchor.ry * box.h - p.fy;
             if (apis.v) apis.v.scrollByY(wantY - dr.scrollY);
-            if (apis.h && !fitMode) apis.h.scrollByX(pg.X + anchor.rx * pg.W - p.fx - dr.scrollX);
+            if (apis.h && !fitMode) apis.h.scrollByX(pg.X + anchor.rx * box.w - p.fx - dr.scrollX);
           };
           // Der Betrachter rechnet die Seitenmaße evtl. erst im nächsten Bild neu.
-          if (dr.drawingPages[anchor.page] && Math.abs(dr.drawingPages[anchor.page].W - anchor.w * ratio) > 2) {
+          var nowBox = pdfBox(dr, anchor.page);
+          if (nowBox && Math.abs(nowBox.w - anchor.w * ratio) > 2) {
             requestAnimationFrame(function () {
               place();
               if (fitMode) alignLeft();

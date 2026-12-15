@@ -107,17 +107,9 @@ class MainActivity : AppCompatActivity() {
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setBackgroundColor(Color.TRANSPARENT)
-        // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, volle Deckkraft
+        // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, flach und eckig
         val header = findViewById<View>(R.id.appBar)
-        // Unterkante der Kopfzeile abgerundet
-        val radius = 24 * resources.displayMetrics.density
-        Design.paintHomeBar(header, prefs, radius)
-        header.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, -radius.toInt(), view.width, view.height, radius)
-            }
-        }
-        header.clipToOutline = true
+        Design.paintHomeBar(header, prefs)
         toolbar.title = wordmark()
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->
@@ -164,6 +156,18 @@ class MainActivity : AppCompatActivity() {
             )
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = this@MainActivity.adapter
+            // zur Seite wischen = aus der Liste entfernen (mit „Rückgängig“)
+            androidx.recyclerview.widget.ItemTouchHelper(object : androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(
+                0, androidx.recyclerview.widget.ItemTouchHelper.LEFT or androidx.recyclerview.widget.ItemTouchHelper.RIGHT,
+            ) {
+                override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean = false
+
+                override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {
+                    val pos = vh.bindingAdapterPosition
+                    val doc = this@MainActivity.adapter.itemAt(pos)
+                    if (doc == null) refresh() else removeRecent(doc)
+                }
+            }).attachToRecyclerView(this)
         }
 
         findViewById<ChipGroup>(R.id.filters).setOnCheckedStateChangeListener { _, ids ->
@@ -205,6 +209,11 @@ class MainActivity : AppCompatActivity() {
 
         val appBar = findViewById<AppBarLayout>(R.id.appBar)
         val scroll = findViewById<NestedScrollView>(R.id.scroll)
+        // Beim Herunterscrollen nur noch das Symbol zeigen, beim Hochscrollen wieder den Text
+        scroll.setOnScrollChangeListener(NestedScrollView.OnScrollChangeListener { _, _, y, _, oldY ->
+            if (y > oldY + 6 && fab.isExtended) fab.shrink()
+            else if ((y < oldY - 6 || y == 0) && !fab.isExtended) fab.extend()
+        })
         val fabMargin = resources.getDimensionPixelSize(R.dimen.fab_margin)
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -403,6 +412,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupNewCard(id: Int, kind: DocKind) {
         val card = findViewById<View>(id)
+        (card as? com.google.android.material.card.MaterialCardView)?.apply {
+            setCardBackgroundColor(tint(kind, 0.10f))
+            strokeWidth = 0
+        }
         card.findViewById<ImageView>(R.id.newIcon).setImageResource(kind.icon)
         card.findViewById<TextView>(R.id.newLabel).setText(if (kind == DocKind.PDF) R.string.kind_pdf_short else kind.label)
         if (kind == DocKind.PDF) {
@@ -458,6 +471,33 @@ class MainActivity : AppCompatActivity() {
                     .show()
             }
         }
+    }
+
+    /** Aus „Zuletzt verwendet“ entfernen – mit „Rückgängig“. */
+    private fun removeRecent(doc: RecentDoc) {
+        recents.remove(doc.uri)
+        refresh()
+        Snackbar.make(findViewById(R.id.root), getString(R.string.recent_removed, doc.name), Snackbar.LENGTH_LONG)
+            .setAnchorView(R.id.fabOpen)
+            .setAction(R.string.action_undo) {
+                recents.restore(doc)
+                refresh()
+            }
+            .show()
+    }
+
+    private fun showRecentMenu(anchor: View, doc: RecentDoc) {
+        val popup = PopupMenu(anchor.context, anchor)
+        popup.menu.add(0, 1, 0, R.string.recent_share)
+        popup.menu.add(0, 2, 1, R.string.recent_remove)
+        popup.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> shareRecent(doc)
+                2 -> removeRecent(doc)
+            }
+            true
+        }
+        popup.show()
     }
 
     private fun shareRecent(doc: RecentDoc) {
@@ -598,6 +638,8 @@ class MainActivity : AppCompatActivity() {
             notifyDataSetChanged()
         }
 
+        fun itemAt(position: Int): RecentDoc? = items.getOrNull(position)
+
         inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val icon: ImageView = view.findViewById(R.id.recentIcon)
             val iconBox: View = view.findViewById(R.id.recentIconBox)
@@ -623,22 +665,11 @@ class MainActivity : AppCompatActivity() {
             holder.info.text = listOf(ext, time.toString(), RecentStore.locationLabel(doc.authority))
                 .filter { it.isNotBlank() }.joinToString(" · ")
             holder.itemView.setOnClickListener { openRecent(doc) }
-            holder.more.setOnClickListener { anchor ->
-                val popup = PopupMenu(anchor.context, anchor)
-                popup.menu.add(0, 1, 0, R.string.recent_share)
-                popup.menu.add(0, 2, 1, R.string.recent_remove)
-                popup.setOnMenuItemClickListener {
-                    when (it.itemId) {
-                        1 -> shareRecent(doc)
-                        2 -> {
-                            recents.remove(doc.uri)
-                            refresh()
-                        }
-                    }
-                    true
-                }
-                popup.show()
+            holder.itemView.setOnLongClickListener {
+                showRecentMenu(holder.more, doc)
+                true
             }
+            holder.more.setOnClickListener { anchor -> showRecentMenu(anchor, doc) }
         }
     }
 }

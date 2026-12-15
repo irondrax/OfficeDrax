@@ -50,10 +50,11 @@ class SettingsSheet(
             setText(res)
             appearance(com.google.android.material.R.attr.textAppearanceLabelLarge)
             setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
-            setPadding(dp(24), dp(16), dp(24), dp(4))
+            // bündig mit den Titeln der Zeilen (hinter den Symbolen)
+            setPadding(dp(68), dp(16), dp(24), dp(4))
         })
 
-        fun row(title: Int, subtitle: String?, trailing: View? = null, onClick: (() -> Unit)?) {
+        fun row(icon: Int, title: Int, subtitle: String?, trailing: View? = null, onClick: (() -> Unit)?) {
             val item = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -68,6 +69,17 @@ class SettingsSheet(
                     setOnClickListener { onClick() }
                 }
             }
+            // Symbol vorne (wie in den Android-Einstellungen)
+            item.addView(
+                android.widget.ImageView(ctx).apply {
+                    setImageResource(icon)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    imageTintList = android.content.res.ColorStateList.valueOf(
+                        MaterialColors.getColor(item, com.google.android.material.R.attr.colorOnSurfaceVariant),
+                    )
+                },
+                LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(20) },
+            )
             val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             texts.addView(TextView(ctx).apply {
                 setText(title)
@@ -88,6 +100,7 @@ class SettingsSheet(
         // ---- Darstellung
         header(R.string.settings_section_look)
         row(
+            R.drawable.ic_palette,
             R.string.settings_design,
             activity.getString(Design.appearance(prefs).label),
         ) {
@@ -98,37 +111,37 @@ class SettingsSheet(
             isChecked = prefs.compactToolbar
             setOnCheckedChangeListener { _, checked -> prefs.compactToolbar = checked }
         }
-        row(R.string.settings_compact, activity.getString(R.string.settings_compact_hint), compactSwitch) {
+        row(R.drawable.ic_density, R.string.settings_compact, activity.getString(R.string.settings_compact_hint), compactSwitch) {
             compactSwitch.toggle()
         }
         val autoHideSwitch = MaterialSwitch(ctx).apply {
             isChecked = prefs.autoHideToolbar
             setOnCheckedChangeListener { _, checked -> prefs.autoHideToolbar = checked }
         }
-        row(R.string.settings_auto_hide, activity.getString(R.string.settings_auto_hide_hint), autoHideSwitch) {
+        row(R.drawable.ic_unfold_less, R.string.settings_auto_hide, activity.getString(R.string.settings_auto_hide_hint), autoHideSwitch) {
             autoHideSwitch.toggle()
         }
 
         // ---- App
         root.addView(MaterialDivider(ctx).apply { setPadding(0, dp(8), 0, 0) })
         header(R.string.settings_section_app)
-        row(R.string.menu_updates, activity.getString(R.string.update_current, updater.currentVersionName)) {
+        row(R.drawable.ic_download, R.string.menu_updates, activity.getString(R.string.update_current, updater.currentVersionName)) {
             dialog.dismiss()
             actions.openUpdates()
         }
-        row(R.string.menu_default_apps, activity.getString(R.string.settings_default_hint)) {
+        row(R.drawable.ic_apps, R.string.menu_default_apps, activity.getString(R.string.settings_default_hint)) {
             dialog.dismiss()
             actions.openDefaultApps()
         }
-        row(R.string.settings_clear_recents, null) {
+        row(R.drawable.ic_delete, R.string.settings_clear_recents, null) {
             dialog.dismiss()
             actions.clearRecents()
         }
-        row(R.string.diag_title, activity.getString(R.string.diag_hint)) {
+        row(R.drawable.ic_bug, R.string.diag_title, activity.getString(R.string.diag_hint)) {
             dialog.dismiss()
             actions.openDiagnostics()
         }
-        row(R.string.menu_about, null) {
+        row(R.drawable.ic_info, R.string.menu_about, null) {
             dialog.dismiss()
             actions.openAbout()
         }

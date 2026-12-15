@@ -67,19 +67,18 @@ object Design {
         kind?.color ?: if (appearance(prefs) == Appearance.CYBERPUNK) R.color.cyber_bar else R.color.brand,
     )
 
-    /** Kopfleiste der Startseite; im Design „Cyberpunk“ mit neongelber Unterkante. */
-    fun paintHomeBar(view: android.view.View, prefs: Prefs, radius: Float) {
+    /** Kopfleiste der Startseite (flach, eckig); im Design „Cyberpunk“ mit neongelber Unterkante. */
+    fun paintHomeBar(view: android.view.View, prefs: Prefs) {
         val color = barColor(view.context, prefs, null)
         if (appearance(prefs) != Appearance.CYBERPUNK) return paintBar(view, color)
-        val line = 3 * view.resources.displayMetrics.density
-        fun bottomRounded(c: Int) = android.graphics.drawable.GradientDrawable().apply {
-            setColor(c)
-            cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, radius, radius, radius, radius)
-        }
+        val line = (3 * view.resources.displayMetrics.density).toInt()
         val layers = android.graphics.drawable.LayerDrawable(
-            arrayOf<android.graphics.drawable.Drawable>(bottomRounded(ContextCompat.getColor(view.context, R.color.cyber_yellow)), bottomRounded(color)),
+            arrayOf<android.graphics.drawable.Drawable>(
+                android.graphics.drawable.ColorDrawable(ContextCompat.getColor(view.context, R.color.cyber_yellow)),
+                android.graphics.drawable.ColorDrawable(color),
+            ),
         )
-        layers.setLayerInset(1, 0, 0, 0, line.toInt())
+        layers.setLayerInset(1, 0, 0, 0, line)
         view.background = layers
     }
 

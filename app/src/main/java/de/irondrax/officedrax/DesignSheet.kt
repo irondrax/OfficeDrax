@@ -41,7 +41,10 @@ class DesignSheet(
                 id = View.generateViewId()
                 setText(appearance.label)
                 isChecked = appearance == selected
-                minHeight = dp(48)
+                minHeight = dp(52)
+                // Farbvorschau rechts: Fläche + Akzentfarbe des Designs
+                setCompoundDrawablesRelative(null, null, swatch(appearance), null)
+                compoundDrawablePadding = dp(12)
             }
             button.setOnCheckedChangeListener { _, checked ->
                 if (checked && Design.appearance(prefs) != appearance) {
@@ -61,7 +64,7 @@ class DesignSheet(
                     }
                 }
             }
-            group.addView(button)
+            group.addView(button, RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT))
         }
         root.addView(group)
 
@@ -76,6 +79,30 @@ class DesignSheet(
         dialog.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
         return dialog
+    }
+
+    /** Runde Vorschau: Hintergrund des Designs mit einem Punkt in seiner Akzentfarbe. */
+    private fun swatch(appearance: Design.Appearance): android.graphics.drawable.Drawable {
+        val (bg, accent) = when (appearance) {
+            Design.Appearance.LIGHT -> 0xFFF3F4F7.toInt() to 0xFF2F3E5C.toInt()
+            Design.Appearance.DARK -> 0xFF15181E.toInt() to 0xFFB7C4DE.toInt()
+            Design.Appearance.AMOLED -> 0xFF000000.toInt() to 0xFFB7C4DE.toInt()
+            Design.Appearance.CYBERPUNK -> 0xFF0A0A12.toInt() to 0xFFFCEE0A.toInt()
+            Design.Appearance.SYSTEM -> 0xFFF3F4F7.toInt() to 0xFF15181E.toInt()
+        }
+        val outer = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(bg)
+            setStroke(dp(1), 0x66808080)
+        }
+        val inner = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(accent)
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf<android.graphics.drawable.Drawable>(outer, inner)).apply {
+            setLayerInset(1, dp(8), dp(8), dp(8), dp(8))
+            setBounds(0, 0, dp(28), dp(28))
+        }
     }
 
     private fun text(ctx: Context, res: Int, appearanceAttr: Int, top: Int): TextView = TextView(ctx).apply {

@@ -28,25 +28,24 @@
     '#toolbar, #toolbar.layout-item { padding-left: 0 !important; padding-right: 0 !important; }',
     '.toolbar .box-controls, .toolbar .box-controls:before { border-radius: 0 !important; margin-left: 0 !important;',
     '  margin-right: 0 !important; }',
-    // ---- Optik: kompakt, rund, ruhig --------------------------------------------------------
-    // Reiter als Pillen statt Karteikarten
+    // ---- Optik: flach, eckig, ruhig ---------------------------------------------------------
+    // Reiter mit Unterstrich (wie moderne Android-Reiter) statt Karteikarten oder Pillen
     '.toolbar .tabs li, .toolbar .tabs li.active, .toolbar.folded .tabs li { background: transparent !important; box-shadow: none !important; }',
-    '.toolbar .tabs li > a { border-radius: 16px !important; }',
+    '.toolbar .tabs li > a { border-radius: 0 !important; color: rgba(255,255,255,.78) !important; transition: color .15s, box-shadow .15s; }',
     '.toolbar .tabs li:before, .toolbar .tabs li:after, .toolbar .tabs li > a:before, .toolbar .tabs li > a:after { display: none !important; }',
     '.toolbar .tabs li.active > a, .toolbar .tabs li:hover { border-bottom: 0 !important; box-shadow: none !important; }',
-    '.toolbar .tabs li.active > a { background: rgba(255,255,255,.24) !important; color: #fff !important; font-weight: 600 !important; }',
-    // Werkzeugleiste: Unterkante rund (nicht bei Tabellen), ohne Schatten
+    '.toolbar .tabs li.active > a { background: transparent !important; color: #fff !important; font-weight: 600 !important;',
+    '  box-shadow: inset 0 -3px 0 #fff !important; }',
+    // Werkzeugleiste: eckig, ohne Schatten, mit feiner Trennlinie zum Dokument
     '#toolbar { z-index: 5 !important; background: transparent !important; }',
     '#viewport-vbox-layout > .layout-item.middle, .layout-item.middle { z-index: 1 !important; }',
     '.toolbar { background: transparent !important; }',
     '.toolbar .box-tabs, .toolbar .box-tabs .extra, .toolbar .tabs { background-color: ' + (design.header || 'var(--toolbar-header-document, #2B579A)') + ' !important; }',
-    // Tabellen: eckig (keine runden Ecken)
-    '.toolbar .box-controls { border-radius: ' + (kind === 'cell' ? '0' : '0 0 22px 22px') + ' !important; padding: 2px 0 !important; box-shadow: none !important; }',
+    '.toolbar .box-controls { border-radius: 0 !important; padding: 2px 0 !important; box-shadow: inset 0 -1px 0 rgba(0,0,0,.08) !important; }',
     '.toolbar .box-controls:before { display: none !important; }',
     'html body.theme-type-light { --background-toolbar: #eef2fa !important; }',
-    // eingeklappt: nur die Reiterleiste – sie bekommt die runde Unterkante
-    // (über die ganze Breite: .box-tabs, nicht nur die Liste der Reiter)
-    '.toolbar.folded:not(.expanded) .box-tabs { border-radius: ' + (kind === 'cell' ? '0' : '0 0 22px 22px') + ' !important; overflow: hidden !important;',
+    // eingeklappt: nur die Reiterleiste (eckig, über die ganze Breite)
+    '.toolbar.folded:not(.expanded) .box-tabs { border-radius: 0 !important; overflow: hidden !important;',
     '  box-shadow: none !important; }',
     '.toolbar .tabs { border-radius: 0 !important; }',
     // Reiter über die ganze Breite der Leiste verteilen (passen sie nicht, bleibt sie wischbar)

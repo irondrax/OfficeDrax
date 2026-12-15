@@ -7,7 +7,7 @@
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-    app:cardCornerRadius="20dp"
+    app:cardCornerRadius="16dp"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp">
 
@@ -16,8 +16,8 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="12dp"
-        android:paddingBottom="10dp">
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
 
         <ImageView
             android:id="@+id/newIcon"

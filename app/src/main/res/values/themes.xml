@@ -19,11 +19,9 @@
         <item name="android:theme">@style/ThemeOverlay.OfficeDrax.ColoredBar</item>
     </style>
 
-    <style name="TextAppearance.OfficeDrax.Section" parent="TextAppearance.Material3.LabelLarge">
+    <style name="TextAppearance.OfficeDrax.Section" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">true</item>
-        <item name="android:letterSpacing">0.08</item>
-        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
     </style>
 
     <style name="TextAppearance.OfficeDrax.EditorTitle" parent="TextAppearance.Material3.TitleMedium">
