@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setBackgroundColor(Color.TRANSPARENT)
         // Kopfzeile: nur Logo, Name und Einstellungen – einfarbig, flach und eckig
         val header = findViewById<View>(R.id.appBar)
-        Design.paintHomeBar(header, prefs)
+        Design.paintBar(header, Design.barColor(this, null))
         toolbar.title = wordmark()
         toolbar.inflateMenu(R.menu.menu_main)
         toolbar.setOnMenuItemClickListener { item ->

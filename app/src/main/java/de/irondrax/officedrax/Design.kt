@@ -8,7 +8,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 
 /**
- * Design: Office-Farben, Erscheinungsbild (Hell, Dunkel, AMOLED, Cyberpunk, System) für App und Editor.
+ * Design: Office-Farben, Erscheinungsbild (Hell, Dunkel, AMOLED, System) für App und Editor.
  */
 object Design {
 
@@ -24,9 +24,6 @@ object Design {
 
         /** Tiefschwarz für OLED/AMOLED-Displays (spart Strom, kräftiger Kontrast). */
         AMOLED(R.string.appearance_amoled, AppCompatDelegate.MODE_NIGHT_YES, "theme-night"),
-
-        /** Neon-Gelb, Cyan und Rot auf Fast-Schwarz, abgeschrägte Ecken. */
-        CYBERPUNK(R.string.appearance_cyberpunk, AppCompatDelegate.MODE_NIGHT_YES, "theme-night"),
         SYSTEM(R.string.appearance_system, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM, null),
     }
 
@@ -34,17 +31,16 @@ object Design {
         // frühere Erscheinungsbilder auf die neuen abbilden
         "CLASSIC" -> Appearance.LIGHT
         "CONTRAST" -> Appearance.DARK
-        "NIGHT" -> Appearance.AMOLED
+        // „CYBERPUNK“ gab es nur in 1.0.71–1.0.74
+        "NIGHT", "CYBERPUNK" -> Appearance.AMOLED
         else -> runCatching { Appearance.valueOf(prefs.appearance) }.getOrDefault(Appearance.LIGHT)
     }
 
     /** Muss vor super.onCreate() der Activity aufgerufen werden. */
     fun applyTo(activity: Activity, prefs: Prefs) {
         activity.theme.applyStyle(R.style.ThemeOverlay_OfficeDrax_Accent_Office, true)
-        when (appearance(prefs)) {
-            Appearance.AMOLED -> activity.theme.applyStyle(R.style.ThemeOverlay_OfficeDrax_Amoled, true)
-            Appearance.CYBERPUNK -> activity.theme.applyStyle(R.style.ThemeOverlay_OfficeDrax_Cyberpunk, true)
-            else -> Unit
+        if (appearance(prefs) == Appearance.AMOLED) {
+            activity.theme.applyStyle(R.style.ThemeOverlay_OfficeDrax_Amoled, true)
         }
     }
 
@@ -58,29 +54,9 @@ object Design {
     fun isNight(config: Configuration): Boolean =
         (config.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    /**
-     * Farbe der oberen Leiste: Office-Farbe der Dateiart, volle Deckkraft. Startseite:
-     * Markenfarbe, im Design „Cyberpunk“ fast schwarz (mit Neon-Kante, siehe [paintHomeBar]).
-     */
-    fun barColor(context: Context, prefs: Prefs, kind: DocKind?): Int = ContextCompat.getColor(
-        context,
-        kind?.color ?: if (appearance(prefs) == Appearance.CYBERPUNK) R.color.cyber_bar else R.color.brand,
-    )
-
-    /** Kopfleiste der Startseite (flach, eckig); im Design „Cyberpunk“ mit neongelber Unterkante. */
-    fun paintHomeBar(view: android.view.View, prefs: Prefs) {
-        val color = barColor(view.context, prefs, null)
-        if (appearance(prefs) != Appearance.CYBERPUNK) return paintBar(view, color)
-        val line = (3 * view.resources.displayMetrics.density).toInt()
-        val layers = android.graphics.drawable.LayerDrawable(
-            arrayOf<android.graphics.drawable.Drawable>(
-                android.graphics.drawable.ColorDrawable(ContextCompat.getColor(view.context, R.color.cyber_yellow)),
-                android.graphics.drawable.ColorDrawable(color),
-            ),
-        )
-        layers.setLayerInset(1, 0, 0, 0, line)
-        view.background = layers
-    }
+    /** Farbe der oberen Leiste: Office-Farbe der Dateiart, volle Deckkraft; Startseite: Markenfarbe. */
+    fun barColor(context: Context, kind: DocKind?): Int =
+        ContextCompat.getColor(context, kind?.color ?: R.color.brand)
 
     /** OnlyOffice-Theme-ID für den Editor. */
     fun editorTheme(context: Context, prefs: Prefs): String =

@@ -555,7 +555,7 @@ class EditorActivity : AppCompatActivity() {
             .appendQueryParameter("ro", if (readOnly) "1" else "0")
             .appendQueryParameter("lang", editorLanguage())
             // Design: Kopfzeilenfarbe und Oberfläche des Editors
-            .appendQueryParameter("hc", Design.hex(Design.barColor(this, prefs, kind)))
+            .appendQueryParameter("hc", Design.hex(Design.barColor(this, kind)))
             .appendQueryParameter("ui", Design.editorTheme(this, prefs))
             // Word: Mobilansicht (Text an die Bildschirmbreite umbrochen) – nur Darstellung
             .appendQueryParameter("mv", if (mobileView) "1" else "0")
@@ -1262,7 +1262,7 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun applyKindStyle() {
-        val color = Design.barColor(this, prefs, kind)
+        val color = Design.barColor(this, kind)
         Design.paintBar(appBar, color)
         fullscreenInfo.setBackgroundColor(color)
         toolbar.setBackgroundColor(Color.TRANSPARENT)

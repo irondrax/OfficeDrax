@@ -12,7 +12,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.radiobutton.MaterialRadioButton
 
 /**
- * Auswahl „Design“: Erscheinungsbild (Hell, Dunkel, AMOLED, Cyberpunk, System). [onChanged]
+ * Auswahl „Design“: Erscheinungsbild (Hell, Dunkel, AMOLED, System). [onChanged]
  * baut die Activity neu auf, wenn sich der Nachtmodus dabei nicht ändert (z. B. Dunkel ⇄ AMOLED).
  */
 class DesignSheet(
@@ -58,7 +58,7 @@ class DesignSheet(
                     // Wechselt der Nachtmodus, baut Android die Activity selbst neu auf.
                     Design.applyNightMode(prefs)
                     if (nightBefore == nightAfter) {
-                        // gleicher Nachtmodus, andere Farben (z. B. Dunkel ⇄ AMOLED ⇄ Cyberpunk)
+                        // gleicher Nachtmodus, andere Farben (z. B. Dunkel ⇄ AMOLED)
                         dialog.dismiss()
                         onChanged()
                     }
@@ -87,7 +87,6 @@ class DesignSheet(
             Design.Appearance.LIGHT -> 0xFFF3F4F7.toInt() to 0xFF2F3E5C.toInt()
             Design.Appearance.DARK -> 0xFF15181E.toInt() to 0xFFB7C4DE.toInt()
             Design.Appearance.AMOLED -> 0xFF000000.toInt() to 0xFFB7C4DE.toInt()
-            Design.Appearance.CYBERPUNK -> 0xFF0A0A12.toInt() to 0xFFFCEE0A.toInt()
             Design.Appearance.SYSTEM -> 0xFFF3F4F7.toInt() to 0xFF15181E.toInt()
         }
         val outer = android.graphics.drawable.GradientDrawable().apply {
