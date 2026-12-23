@@ -55,6 +55,8 @@
     <string name="default_still_other">„%1$s“ ist noch Standard. Bitte dort „Standardeinstellungen löschen“.</string>
     <string name="recent_remove">Aus Liste entfernen</string>
     <string name="recent_share">Teilen</string>
+    <string name="settings_toolbar_bottom">Werkzeugleiste unten</string>
+    <string name="settings_toolbar_bottom_hint">Im Dokument die Werkzeuge am unteren Rand statt oben. Gilt ab dem nächsten geöffneten Dokument.</string>
     <string name="recent_removed">„%1$s“ entfernt</string>
     <string name="recent_clear">Liste leeren</string>
     <string name="recent_unavailable">Die Datei ist nicht mehr verfügbar oder der Zugriff wurde entzogen. Bitte erneut über „Öffnen“ auswählen.</string>

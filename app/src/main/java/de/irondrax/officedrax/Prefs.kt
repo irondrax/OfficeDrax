@@ -26,6 +26,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_hide_toolbar", false)
         set(value) = sp.edit().putBoolean("auto_hide_toolbar", value).apply()
 
+    /** Werkzeugleiste des Editors am unteren Rand statt oben. */
+    var toolbarBottom: Boolean
+        get() = sp.getBoolean("toolbar_bottom", false)
+        set(value) = sp.edit().putBoolean("toolbar_bottom", value).apply()
+
     /** Hinweiskarte „Als Standard-App festlegen“ ausgeblendet. */
     var defaultCardDismissed: Boolean
         get() = sp.getBoolean("default_card_dismissed", false)

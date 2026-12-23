@@ -92,7 +92,7 @@
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {
-    var out = { header: null, theme: null, mobile: false, autoHide: false, compact: false };
+    var out = { header: null, theme: null, mobile: false, autoHide: false, compact: false, bottom: false };
     try {
       var q = new URLSearchParams(window.top.location.search);
       var hc = q.get('hc');
@@ -102,6 +102,7 @@
       out.mobile = q.get('mv') === '1';
       out.autoHide = q.get('ah') === '1';
       out.compact = q.get('cp') === '1';
+      out.bottom = q.get('tb') === '1';
       if (q.get('dbg') === '1') window.__officedraxKbdDebug = true;
     } catch (e) {}
     return out;

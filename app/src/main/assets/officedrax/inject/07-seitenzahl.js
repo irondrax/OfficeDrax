@@ -62,7 +62,11 @@
     }
     function bottomOffset() {
       var sb = document.getElementById('statusbar');
-      return 10 + (sb && sb.offsetHeight > 0 && sb.offsetWidth > 0 ? sb.offsetHeight : 0);
+      var base = 10 + (sb && sb.offsetHeight > 0 && sb.offsetWidth > 0 ? sb.offsetHeight : 0);
+      // Werkzeugleiste unten: die Seitenzahl sitzt über ihr
+      var tb = document.getElementById('toolbar');
+      if (design.bottom && tb && tb.offsetHeight > 0) base += tb.offsetHeight;
+      return base;
     }
     function update() {
       if (!document.body) return;
