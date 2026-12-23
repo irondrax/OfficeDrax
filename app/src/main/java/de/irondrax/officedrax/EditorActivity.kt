@@ -418,7 +418,6 @@ class EditorActivity : AppCompatActivity() {
             .appendQueryParameter("mv", if (mobileView) "1" else "0")
             .appendQueryParameter("ah", if (prefs.autoHideToolbar) "1" else "0")
             .appendQueryParameter("cp", if (prefs.compactToolbar) "1" else "0")
-            .appendQueryParameter("tb", if (prefs.toolbarBottom) "1" else "0")
             .apply { if (autotest != null) appendQueryParameter("dbg", "1") }
             .build()
         webView.loadUrl(url.toString())

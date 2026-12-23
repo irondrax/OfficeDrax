@@ -118,13 +118,6 @@ class SettingsSheet(
             isChecked = prefs.autoHideToolbar
             setOnCheckedChangeListener { _, checked -> prefs.autoHideToolbar = checked }
         }
-        val bottomSwitch = MaterialSwitch(ctx).apply {
-            isChecked = prefs.toolbarBottom
-            setOnCheckedChangeListener { _, checked -> prefs.toolbarBottom = checked }
-        }
-        row(R.drawable.ic_vertical_align_bottom, R.string.settings_toolbar_bottom, activity.getString(R.string.settings_toolbar_bottom_hint), bottomSwitch) {
-            bottomSwitch.toggle()
-        }
         row(R.drawable.ic_unfold_less, R.string.settings_auto_hide, activity.getString(R.string.settings_auto_hide_hint), autoHideSwitch) {
             autoHideSwitch.toggle()
         }
