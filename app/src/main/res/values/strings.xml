@@ -84,6 +84,16 @@
     <string name="unsupported_file">Dieses Dateiformat wird nicht unterstützt.</string>
     <string name="editor_crashed">Der Editor wurde vom System beendet (zu wenig Arbeitsspeicher?). Nicht gespeicherte Änderungen sind leider verloren.</string>
 
+    <string name="editor_crashed_clean">Der Editor wurde vom System beendet (zu wenig Arbeitsspeicher?). Es waren keine Änderungen offen.</string>
+    <string name="editor_crashed_recover">Der Editor wurde vom System beendet (zu wenig Arbeitsspeicher?). Deine Änderungen wurden automatisch gesichert.</string>
+    <string name="recovery_title">Änderungen wiederherstellen?</string>
+    <string name="recovery_text">„%1$s“ wurde geschlossen, bevor alles gespeichert war. Automatisch gesichert: %2$s.</string>
+    <string name="recovery_restore">Wiederherstellen</string>
+    <string name="recovery_later">Später</string>
+    <string name="recovery_done">Wiederhergestellt – bitte jetzt speichern</string>
+    <string name="save_restored">Speichern abgebrochen. Die Originaldatei ist unverändert – bitte einen anderen Speicherort wählen.</string>
+    <string name="save_broken">Speichern abgebrochen, die Originaldatei ist möglicherweise beschädigt – bitte an einem anderen Ort speichern.</string>
+    <string name="save_not_written">Der Speicherort ist voll oder nicht beschreibbar</string>
     <string name="unsaved_title">Änderungen speichern?</string>
     <string name="unsaved_message">„%1$s“ enthält ungespeicherte Änderungen.</string>
     <string name="unsaved_save">Speichern</string>

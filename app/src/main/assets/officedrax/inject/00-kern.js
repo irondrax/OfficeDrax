@@ -89,6 +89,15 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) markActive(); });
   // Befehle der App (Rückgängig, Suchen, Speichern …) zählen ebenfalls als Bedienung
   window.__officedraxWake = markActive;
+  // Für die automatische Sicherung: seit ms nicht bedient und keine Tabellenzelle in Bearbeitung?
+  window.__officedraxQuiet = function (ms) {
+    if (Date.now() - lastActivity < ms) return false;
+    try {
+      var a = window.Asc && Asc.editor;
+      if (a && a.wb && a.wb.getCellEditMode && a.wb.getCellEditMode()) return false;
+    } catch (e) {}
+    return true;
+  };
 
   // Design aus der App (host.html?hc=#RRGGBB&ui=theme-…): Kopfzeilenfarbe und Editor-Oberfläche.
   var design = (function () {

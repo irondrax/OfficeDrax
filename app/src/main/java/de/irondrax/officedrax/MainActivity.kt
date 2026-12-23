@@ -56,6 +56,8 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TEST_UPDATE_TOKEN = "de.irondrax.officedrax.TEST_UPDATE_TOKEN"
         /** CI: Delta-Update aus getExternalFilesDir()/delta-test.odpatch anwenden und Ergebnis loggen. */
         const val EXTRA_TEST_DELTA = "de.irondrax.officedrax.TEST_DELTA"
+        /** Nur für den CI-Test: vorhandene Sicherung ohne Nachfrage öffnen. */
+        const val EXTRA_TEST_RECOVERY = "de.irondrax.officedrax.TEST_RECOVERY"
     }
 
     private lateinit var prefs: Prefs
@@ -232,9 +234,15 @@ class MainActivity : AppCompatActivity() {
         refresh()
         prewarmWebView()
         offerCrashReport()
+        offerRecovery()
         continueDefaultSetup()
         updateDefaultCard()
         offerReadyUpdate()
+    }
+
+    override fun onDestroy() {
+        recoveryDialog?.dismiss()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -347,6 +355,31 @@ class MainActivity : AppCompatActivity() {
         com.google.android.material.snackbar.Snackbar
             .make(findViewById(R.id.root), R.string.diag_crashed, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
             .setAction(R.string.diag_show) { DiagLog.show(this) }
+            .show()
+    }
+
+    private var recoveryDialog: androidx.appcompat.app.AlertDialog? = null
+
+    /** Ungespeicherte Änderungen aus einer automatischen Sicherung anbieten (nach Absturz o. Ä.). */
+    private fun offerRecovery() {
+        if (recoveryDialog?.isShowing == true) return
+        val store = RecoveryStore.of(this)
+        val entry = store.pending().firstOrNull { it.id !in RecoveryStore.postponed } ?: return
+        if (intent.getBooleanExtra(EXTRA_TEST_RECOVERY, false)) {
+            RecoveryStore.postponed.add(entry.id)
+            startActivity(EditorActivity.recoverIntent(this, entry.id).putExtra(EditorActivity.EXTRA_AUTOTEST, "recovery"))
+            return
+        }
+        val time = DateUtils.formatDateTime(this, entry.time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
+        recoveryDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.recovery_title)
+            .setMessage(getString(R.string.recovery_text, entry.name, time))
+            .setCancelable(false)
+            .setPositiveButton(R.string.recovery_restore) { _, _ ->
+                startActivity(EditorActivity.recoverIntent(this, entry.id))
+            }
+            .setNegativeButton(R.string.unsaved_discard) { _, _ -> store.remove(entry.id) }
+            .setNeutralButton(R.string.recovery_later) { _, _ -> RecoveryStore.postponed.add(entry.id) }
             .show()
     }
 

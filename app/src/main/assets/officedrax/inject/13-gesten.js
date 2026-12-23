@@ -84,17 +84,30 @@
         var m = main.getBoundingClientRect();
         var k = pg.W / doc.GetPageWidthMM(page);
         var x = obj.getXfrm();
-        var l = m.left + pg.X - dr.scrollX + x.offX * k;
-        var t = m.top + pg.Y - dr.scrollY + x.offY * k;
         var w = x.extX * k;
         var h = x.extY * k;
+        // Mitte des Objekts auf der ungedrehten Seite → Bildschirm (die Seite kann gedreht sein)
+        var u = (x.offX + x.extX / 2) * k;
+        var v = (x.offY + x.extY / 2) * k;
+        var turn = pdfRotation(dr, page);
+        var c = turn === 90 ? [pg.H - v, u] : turn === 180 ? [pg.W - u, pg.H - v] : turn === 270 ? [v, pg.W - u] : [u, v];
+        var cx = m.left + pg.X - dr.scrollX + c[0];
+        var cy = m.top + pg.Y - dr.scrollY + c[1];
+        // Drehung des Objekts selbst plus Seitendrehung
+        var angle = (x.rot || 0) + (turn * Math.PI) / 180;
+        var cos = Math.cos(angle);
+        var sin = Math.sin(angle);
         var points = [
-          [l, t], [l + w, t], [l, t + h], [l + w, t + h],
-          [l + w / 2, t], [l + w / 2, t + h], [l, t + h / 2], [l + w, t + h / 2],
-        ];
+          [-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2],
+          [0, -h / 2], [0, h / 2], [-w / 2, 0], [w / 2, 0],
+        ].map(function (q) {
+          return [cx + q[0] * cos - q[1] * sin, cy + q[0] * sin + q[1] * cos];
+        });
         var best = null;
         // Fingerradius in CSS-Pixeln; innerhalb des Objekts kleiner, damit Verschieben möglich bleibt.
-        var inside = p.clientX > l && p.clientX < l + w && p.clientY > t && p.clientY < t + h;
+        var px = p.clientX - cx;
+        var py = p.clientY - cy;
+        var inside = Math.abs(px * cos + py * sin) < w / 2 && Math.abs(py * cos - px * sin) < h / 2;
         var bestD = inside ? Math.min(26, Math.min(w, h) * 0.3) : 26;
         for (var i = 0; i < points.length; i++) {
           var d = Math.hypot(points[i][0] - p.clientX, points[i][1] - p.clientY);

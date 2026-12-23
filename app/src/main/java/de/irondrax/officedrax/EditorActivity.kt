@@ -79,6 +79,13 @@ class EditorActivity : AppCompatActivity() {
 
         /** Nur für den CI-Test: Design „FARBE:ERSCHEINUNGSBILD“ setzen, z. B. VIOLET:DARK. */
         const val EXTRA_TEST_DESIGN = "de.irondrax.officedrax.TEST_DESIGN"
+
+        /** Automatische Sicherung mit dieser Kennung wiederherstellen (siehe [RecoveryStore]). */
+        const val EXTRA_RECOVERY = "de.irondrax.officedrax.RECOVERY"
+
+        private const val SNAPSHOT_CHECK_MS = 5_000L
+        private const val SNAPSHOT_MIN_MS = 20_000L
+        private const val SNAPSHOT_URGENT_MS = 120_000L
         private const val TAG = "OfficeDrax"
         private const val TEST_TAG = "OfficeDraxTest"
 
@@ -90,6 +97,9 @@ class EditorActivity : AppCompatActivity() {
 
         fun newIntent(context: Context, kind: DocKind): Intent =
             Intent(context, EditorActivity::class.java).putExtra(EXTRA_NEW_KIND, kind.name)
+
+        fun recoverIntent(context: Context, id: String): Intent =
+            Intent(context, EditorActivity::class.java).putExtra(EXTRA_RECOVERY, id)
     }
 
     /** Eine vom Editor gelieferte Datei (Speichern, PDF, Download …). */
@@ -147,6 +157,18 @@ class EditorActivity : AppCompatActivity() {
     private var autotest: String? = null
     private var autotestStage = 0
     private var createdAt = 0L
+
+    // Automatische Sicherung (RecoveryStore)
+    private lateinit var recovery: RecoveryStore
+    private var recoveryId = ""
+    private var recoveredVia: String? = null
+    private var snapshotRunning = false
+    private var snapshotStarted = 0L
+    private var snapshotNextAt = 0L
+
+    /** Seit der letzten Sicherung geändert (und seit wann). */
+    private var snapshotNeeded = false
+    private var changedSince = 0L
 
     private val transfers = ConcurrentHashMap<String, Transfer>()
     private val requestSeq = AtomicInteger(0)
@@ -211,6 +233,12 @@ class EditorActivity : AppCompatActivity() {
             finish()
             return
         }
+        recovery = RecoveryStore.of(this)
+        recoveryId = savedInstanceState?.getString("recoveryId")
+            ?: intent.getStringExtra(EXTRA_RECOVERY)?.takeIf { recovery.get(it) != null }
+            ?: java.util.UUID.randomUUID().toString()
+        RecoveryStore.live.add(recoveryId)
+        cleanTransfers()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -260,12 +288,115 @@ class EditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.fullscreenToggle).setOnClickListener { setFullscreen(!fullscreen) }
 
         setupWebView()
-        if (!openFromIntent(intent)) {
+        if (!openRecovery(savedInstanceState) && !openFromIntent(intent)) {
             finish()
             return
         }
         applyKindStyle()
         updateUi()
+        startSnapshots()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (!::kind.isInitialized) return
+        outState.putString("recoveryId", recoveryId)
+        outState.putBoolean("mobileView", mobileView)
+        outState.putString("docUri", docUri?.toString())
+        outState.putString("docName", docName)
+    }
+
+    // ------------------------------------------------------------------ Automatische Sicherung
+
+    private fun startSnapshots() {
+        lifecycleScope.launch {
+            while (true) {
+                delay(SNAPSHOT_CHECK_MS)
+                val now = android.os.SystemClock.elapsedRealtime()
+                // In einer Tipp-Pause sichern; wer lange durchschreibt, bei der ersten kurzen
+                if (now >= snapshotNextAt) snapshot(if (now - changedSince > SNAPSHOT_URGENT_MS) 800 else 3000)
+            }
+        }
+    }
+
+    /** Aktuellen Stand sichern, wenn seit [idleMs] nicht getippt wurde. true = Sicherung angestoßen. */
+    private fun snapshot(idleMs: Int): Boolean {
+        if (!snapshotNeeded || snapshotRunning || busy || !opened || viewOnly || rendererDead) return false
+        snapshotNeeded = false
+        snapshotRunning = true
+        snapshotStarted = android.os.SystemClock.elapsedRealtime()
+        sendCommand(
+            JSONObject().put("cmd", "save").put("purpose", "recovery").put("id", nextId("rec"))
+                .put("ext", Formats.saveExtFor(Formats.ext(docName))).put("idle", idleMs),
+        )
+        return true
+    }
+
+    private fun snapshotDone(ok: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        snapshotRunning = false
+        if (ok) {
+            // Große Dokumente seltener sichern
+            snapshotNextAt = now + maxOf(SNAPSHOT_MIN_MS, (now - snapshotStarted) * 10)
+        } else {
+            snapshotNeeded = dirty
+        }
+        if (stopped) pauseWebView()
+    }
+
+    private fun snapshotComplete(t: Transfer) {
+        // Inzwischen gespeichert oder verworfen: Sicherung nicht mehr nötig
+        val ok = dirty && !isFinishing && recovery.put(recoveryId, docName, docUri?.toString(), t.ext, t.file)
+        if (t.extra.optBoolean("dirty")) markChanged()
+        if (autotest != null) Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST recovery-saved ok=$ok")
+        t.file.delete()
+        snapshotDone(ok)
+    }
+
+    private fun markChanged() {
+        if (!snapshotNeeded) changedSince = android.os.SystemClock.elapsedRealtime()
+        snapshotNeeded = true
+    }
+
+    /** Vor dem Schreiben bzw. der Ortswahl: Stand sichern, falls die App dabei beendet wird. */
+    private fun keepForRecovery(t: Transfer) {
+        if (!dirty || t.ext != Formats.saveExtFor(Formats.ext(docName))) return
+        runCatching {
+            val copy = File(transferDir(), "keep-${System.nanoTime()}.bin")
+            t.file.copyTo(copy)
+            recovery.put(recoveryId, docName, docUri?.toString(), t.ext, copy)
+        }
+    }
+
+    /** Nach Absturz oder Neustart: gesicherten Stand als ungespeichertes Dokument öffnen. */
+    private fun openRecovery(state: Bundle?): Boolean {
+        val entry = recovery.get(recoveryId)
+        if (entry != null) {
+            val k = Formats.kindOf(entry.name) ?: return false
+            kind = k
+            docUri = entry.uri?.let { Uri.parse(it) }
+            docName = entry.name
+            dirty = true
+            recoveredVia = if (state != null) "neustart" else "liste"
+            loadEditor(AppServer.Source.LocalFile(entry.file), Formats.baseName(entry.name) + "." + entry.ext)
+            return true
+        }
+        // Unter neuem Namen gespeichert und von Android neu aufgebaut: diese Datei statt der ursprünglichen
+        val uri = state?.getString("docUri") ?: return false
+        val name = state.getString("docName") ?: return false
+        kind = Formats.kindOf(name) ?: return false
+        docUri = Uri.parse(uri)
+        docName = name
+        setViewOnly(name)
+        loadEditor(AppServer.Source.Content(Uri.parse(uri)), name)
+        return true
+    }
+
+    private fun transferDir() = File(cacheDir, "transfers/$recoveryId").apply { mkdirs() }
+
+    /** Reste beendeter Editoren löschen – nicht die anderer, gerade offener Dokumente. */
+    private fun cleanTransfers() {
+        File(cacheDir, "transfers").listFiles()?.forEach { if (it.name !in RecoveryStore.live) it.deleteRecursively() }
     }
 
     /**
@@ -274,17 +405,26 @@ class EditorActivity : AppCompatActivity() {
      * ein Speichervorgang, bleibt sie aktiv, damit er nicht gebremst wird.
      */
     private var webViewPaused = false
+    private var stopped = false
 
-    override fun onStop() {
-        super.onStop()
-        if (::webView.isInitialized && !rendererDead && !busy) {
+    private fun pauseWebView() {
+        if (::webView.isInitialized && !rendererDead && !busy && !webViewPaused) {
             webView.onPause()
             webViewPaused = true
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        stopped = true
+        // Im Hintergrund kann Android die App jederzeit beenden: vorher sichern, dann erst anhalten
+        if (snapshot(0) || snapshotRunning) webView.postDelayed({ if (stopped) pauseWebView() }, 30_000)
+        else pauseWebView()
+    }
+
     override fun onStart() {
         super.onStart()
+        stopped = false
         if (webViewPaused && ::webView.isInitialized && !rendererDead) webView.onResume()
         webViewPaused = false
     }
@@ -305,7 +445,10 @@ class EditorActivity : AppCompatActivity() {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
-        File(cacheDir, "transfers").listFiles()?.forEach { it.delete() }
+        if (recoveryId.isNotEmpty()) {
+            File(cacheDir, "transfers/$recoveryId").deleteRecursively()
+            RecoveryStore.live.remove(recoveryId)
+        }
         stopBatteryUpdates()
         super.onDestroy()
     }
@@ -606,10 +749,24 @@ class EditorActivity : AppCompatActivity() {
         if (autotest != null) Log.e(TEST_TAG, "OFFICEDRAX_AUTOTEST FAIL renderer-gone")
         DiagLog.note("Editor-Prozess beendet (.${if (::kind.isInitialized) Formats.ext(docName) else "?"})")
         if (isFinishing) return
+        val saved = dirty && recovery.get(recoveryId) != null
         MaterialAlertDialogBuilder(this)
-            .setMessage(R.string.editor_crashed)
+            .setMessage(
+                when {
+                    saved -> R.string.editor_crashed_recover
+                    dirty -> R.string.editor_crashed
+                    else -> R.string.editor_crashed_clean
+                },
+            )
             .setCancelable(false)
-            .setPositiveButton(R.string.ok) { _, _ -> finish() }
+            .setPositiveButton(if (saved) R.string.recovery_restore else R.string.ok) { _, _ ->
+                if (saved) {
+                    startActivity(recoverIntent(this, recoveryId))
+                    // Die Sicherung gehört jetzt dem neuen Fenster
+                    recoveryId = ""
+                }
+                finish()
+            }
             .setNeutralButton(R.string.diag_title) { _, _ ->
                 DiagLog.show(this)
                 finish()
@@ -651,7 +808,7 @@ class EditorActivity : AppCompatActivity() {
         @JavascriptInterface
         fun beginTransfer(id: String, name: String, mime: String, purpose: String, extra: String) {
             try {
-                val dir = File(cacheDir, "transfers").apply { mkdirs() }
+                val dir = transferDir()
                 val safeId = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
                 val file = File(dir, "$safeId-${System.nanoTime()}.bin")
                 val transfer = Transfer(id, name, mime, purpose, parseJson(extra), file)
@@ -736,6 +893,7 @@ class EditorActivity : AppCompatActivity() {
                     .show()
             }
             "dirty" -> if (data.optBoolean("dirty")) {
+                markChanged()
                 if (!dirty) {
                     dirty = true
                     updateUi()
@@ -759,7 +917,12 @@ class EditorActivity : AppCompatActivity() {
                 readOnly = data.optBoolean("readonly") || viewOnly
                 updateUi()
             }
-            "saveFailed" -> {
+            "snapshotSkipped" -> snapshotDone(false)
+            "saveFailed" -> if (data.optString("purpose") == "recovery") {
+                Log.w(TAG, "Automatische Sicherung fehlgeschlagen: ${data.optString("message")}")
+                snapshotNextAt = android.os.SystemClock.elapsedRealtime() + 60_000
+                snapshotDone(false)
+            } else {
                 val id = data.optString("id")
                 val message = data.optString("message")
                 Log.e(TAG, "Speichern fehlgeschlagen ($id): $message")
@@ -845,6 +1008,12 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun onTransferFailed(transfer: Transfer, message: String) {
+        if (transfer.purpose == "recovery") {
+            transfer.file.delete()
+            snapshotNextAt = android.os.SystemClock.elapsedRealtime() + 60_000
+            snapshotDone(false)
+            return
+        }
         setBusy(false)
         transfer.file.delete()
         if (transfer.purpose == "download") sendResult(transfer.id, false, message)
@@ -854,6 +1023,7 @@ class EditorActivity : AppCompatActivity() {
     private fun onTransferComplete(t: Transfer) {
         Log.i(TAG, "Datei vom Editor: ${t.name} (${t.file.length()} Bytes, Zweck ${t.purpose})")
         when (t.purpose) {
+            "recovery" -> snapshotComplete(t)
             "save" -> lifecycleScope.launch { writeBack(t) }
             "saveas" -> launchCreate(t, Formats.baseName(docName) + "." + t.ext)
             "pdf" -> launchCreate(t, Formats.baseName(docName) + ".pdf")
@@ -874,33 +1044,43 @@ class EditorActivity : AppCompatActivity() {
             launchCreate(t, Formats.baseName(docName) + "." + t.ext)
             return
         }
-        val ok = withContext(Dispatchers.IO) { writeToUri(uri, t.file) }
-        if (ok) {
+        keepForRecovery(t)
+        val result = withContext(Dispatchers.IO) { writeToUri(uri, t.file, requireBackup = true) }
+        if (result == SafeWrite.Result.OK) {
             onNativeSaved(uri, docName, t)
         } else {
-            Toast.makeText(this, R.string.no_write_access, Toast.LENGTH_LONG).show()
+            writeFailedHint(result)
             launchCreate(t, Formats.baseName(docName) + "." + t.ext)
         }
     }
 
-    private fun writeToUri(uri: Uri, source: File): Boolean {
-        for (mode in arrayOf("wt", "rwt", "w")) {
-            try {
-                val out = contentResolver.openOutputStream(uri, mode) ?: continue
-                out.use { o -> source.inputStream().use { it.copyTo(o) } }
-                return true
-            } catch (e: SecurityException) {
-                Log.w(TAG, "Keine Schreibrechte für $uri", e)
-                return false
-            } catch (e: Exception) {
-                Log.w(TAG, "Schreiben mit Modus $mode fehlgeschlagen", e)
-            }
+    private fun writeFailedHint(result: SafeWrite.Result) {
+        val text = when (result) {
+            SafeWrite.Result.RESTORED -> R.string.save_restored
+            SafeWrite.Result.BROKEN -> R.string.save_broken
+            else -> R.string.no_write_access
         }
-        return false
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    }
+
+    private fun writeToUri(uri: Uri, source: File, requireBackup: Boolean): SafeWrite.Result {
+        val result = SafeWrite.replace(
+            source,
+            File(transferDir(), "original-${System.nanoTime()}.bin"),
+            requireBackup,
+            { contentResolver.openInputStream(uri) },
+            listOf("wt", "rwt", "w").map { mode -> { contentResolver.openOutputStream(uri, mode) } },
+        )
+        if (result != SafeWrite.Result.OK) Log.w(TAG, "Schreiben nicht möglich: $result")
+        return result
     }
 
     private fun onNativeSaved(uri: Uri, name: String, t: Transfer) {
         dirty = t.extra.optBoolean("dirty", false)
+        // Gespeichert: Sicherung überflüssig; nur was danach noch getippt wurde, wieder sichern
+        recovery.remove(recoveryId)
+        snapshotNeeded = false
+        if (dirty) markChanged()
         docUri = uri
         docName = name
         currentSource = AppServer.Source.Content(uri)
@@ -914,6 +1094,7 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private fun launchCreate(t: Transfer, suggestedName: String) {
+        keepForRecovery(t)
         pendingCreate = t
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
@@ -928,15 +1109,17 @@ class EditorActivity : AppCompatActivity() {
     }
 
     private suspend fun finishCreate(t: Transfer, uri: Uri) {
-        val ok = withContext(Dispatchers.IO) { writeToUri(uri, t.file) }
-        if (!ok) {
-            onTransferFailed(t, getString(R.string.no_write_access))
+        val result = withContext(Dispatchers.IO) { writeToUri(uri, t.file, requireBackup = false) }
+        if (result != SafeWrite.Result.OK) {
+            closeAfterSave = false
+            onTransferFailed(t, getString(R.string.save_not_written))
             return
         }
         persistPermission(uri)
         val name = queryDisplayName(uri) ?: (Formats.baseName(docName) + "." + t.ext)
-        val isPdf = t.ext == "pdf" || t.purpose == "pdf"
-        if (isPdf) {
+        // PDF aus Word/Excel/PowerPoint ist nur ein Export; ein bearbeitetes PDF ist das Dokument selbst
+        val isExport = (t.ext == "pdf" || t.purpose == "pdf") && kind != DocKind.PDF
+        if (isExport) {
             setBusy(false)
             t.file.delete()
             snack(getString(R.string.pdf_saved, name))
@@ -952,8 +1135,15 @@ class EditorActivity : AppCompatActivity() {
         val nativeExt = Formats.saveExtFor(Formats.ext(docName))
         if (t.ext == nativeExt && docUri != null && nativeExt == Formats.ext(docName)) {
             lifecycleScope.launch {
-                val ok = withContext(Dispatchers.IO) { writeToUri(docUri!!, t.file) }
-                if (ok) onNativeSaved(docUri!!, docName, t) else launchCreate(t, Formats.baseName(docName) + "." + t.ext)
+                val uri = docUri!!
+                keepForRecovery(t)
+                val result = withContext(Dispatchers.IO) { writeToUri(uri, t.file, requireBackup = true) }
+                if (result == SafeWrite.Result.OK) {
+                    onNativeSaved(uri, docName, t)
+                } else {
+                    writeFailedHint(result)
+                    launchCreate(t, Formats.baseName(docName) + "." + t.ext)
+                }
             }
         } else {
             launchCreate(t, Formats.baseName(docName) + "." + t.ext)
@@ -1153,12 +1343,20 @@ class EditorActivity : AppCompatActivity() {
                     closeAfterSave = true
                     save()
                 }
-                .setNegativeButton(R.string.unsaved_discard) { _, _ -> finish() }
+                .setNegativeButton(R.string.unsaved_discard) { _, _ -> closeDiscarding() }
                 .setNeutralButton(R.string.cancel, null)
                 .show()
         } else {
-            finish()
+            // Noch nicht fertig geladen oder abgestürzt: eine vorhandene Sicherung bleibt erhalten
+            if (dirty) finish() else closeDiscarding()
         }
+    }
+
+    /** Schließen ohne offene Änderungen (oder verworfen): Sicherung löschen. */
+    private fun closeDiscarding() {
+        dirty = false
+        recovery.remove(recoveryId)
+        finish()
     }
 
     // ------------------------------------------------------------------ Unterschriften (PDF)
@@ -1201,8 +1399,16 @@ class EditorActivity : AppCompatActivity() {
      * Wird nur mit dem Intent-Extra EXTRA_AUTOTEST aktiviert.
      */
     private fun autotestNext() {
+        if (autotest == null && recoveredVia != null) {
+            snack(getString(R.string.recovery_done))
+            return
+        }
         if (autotest == null || autotestStage != 0) return
         autotestStage = 1
+        if (autotest == "recovery") {
+            autotestRecovery()
+            return
+        }
         val openMs = android.os.SystemClock.elapsedRealtime() - createdAt
         lifecycleScope.launch {
             Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST opened $docName openMs=$openMs")
@@ -1217,6 +1423,23 @@ class EditorActivity : AppCompatActivity() {
             }
             delay(500)
             requestExport("pdf", "autotest", "autotest-pdf")
+        }
+    }
+
+    /** CI: Text einfügen; das Skript beendet danach die App. Nach dem Wiederherstellen: Text prüfen. */
+    private fun autotestRecovery() {
+        val api = "document.getElementById('editor').contentDocument.querySelector('iframe[name=\"frameEditor\"]').contentWindow.Asc.editor"
+        lifecycleScope.launch {
+            delay(1500)
+            if (recoveredVia == null) {
+                webView.evaluateJavascript("$api.asc_enterText([78,69,85,49])") {
+                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST recovery-edited $it")
+                }
+            } else {
+                webView.evaluateJavascript("$api.WordControl.m_oLogicDocument.GetCurrentParagraph().GetText()") {
+                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST recovered via=$recoveredVia dirty=$dirty text=$it")
+                }
+            }
         }
     }
 

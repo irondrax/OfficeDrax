@@ -254,6 +254,49 @@ else
 fi
 rm -rf "$PREV"
 
+# Automatische Sicherung: tippen, App in den Hintergrund, Prozess beenden – der Text muss wieder da sein.
+recovery_wait() { # Muster
+  for i in $(seq 1 45); do
+    sleep 2
+    line=$(adb logcat -d -s OfficeDraxTest:* | grep "$1" | tail -1)
+    [ -n "$line" ] && return 0
+  done
+  return 1
+}
+start_recovery() {
+  adb shell am start -W -n $PKG/.EditorActivity --es $PKG.NEW_KIND WORD --es $PKG.AUTOTEST recovery >/dev/null
+}
+adb shell am force-stop $PKG
+adb logcat -c
+start_recovery
+recovery_wait "recovery-edited" || { echo "Sicherung: Text nicht eingefügt"; status=1; }
+sleep 1
+adb shell input keyevent KEYCODE_HOME
+if recovery_wait "recovery-saved ok=true"; then echo "CHECK sicherung angelegt"; else echo "Keine automatische Sicherung angelegt"; status=1; fi
+# 1. Android beendet den Prozess im Hintergrund und baut den Editor beim Zurückkehren neu auf
+sleep 3
+adb shell am kill $PKG
+sleep 2
+echo "CHECK sicherung prozess nach am kill: $(adb shell pidof $PKG || echo beendet)"
+adb logcat -c
+start_recovery
+recovery_wait "recovered via=" || true
+echo "CHECK sicherung neustart: ${line#*OFFICEDRAX_AUTOTEST }"
+if ! echo "$line" | grep -q "via=neustart dirty=true.*NEU1"; then echo "Text nach dem Neustart des Editors verloren"; status=1; fi
+# 2. App ganz beendet: Wiederherstellen über die Startseite
+adb shell am force-stop $PKG
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.TEST_RECOVERY true >/dev/null
+recovery_wait "recovered via=" || true
+echo "CHECK sicherung startseite: ${line#*OFFICEDRAX_AUTOTEST }"
+if ! echo "$line" | grep -q "via=liste dirty=true.*NEU1"; then echo "Text über die Startseite nicht wiederhergestellt"; status=1; fi
+# 3. Rückfrage auf der Startseite (Bildschirmfoto)
+adb shell am force-stop $PKG
+adb shell am start -W -n $PKG/.MainActivity >/dev/null
+sleep 4
+adb exec-out screencap -p > "$OUT/recovery.png"
+adb shell pm clear $PKG >/dev/null
+
 # Startseite ohne Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity >/dev/null

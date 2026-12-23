@@ -189,9 +189,32 @@
     });
   }
 
+  // Immer nur ein Speichervorgang: „Speichern“ wartet eine laufende automatische Sicherung ab.
+  var saving = Promise.resolve();
+
   function save(cmd) {
+    saving = saving.then(function () {
+      // Automatische Sicherung nur in einer Bedienpause (sonst ruckelt das Tippen)
+      if (cmd.purpose === 'recovery' && cmd.idle > 0 && !quiet(cmd.idle)) {
+        emit('snapshotSkipped', { id: cmd.id });
+        return;
+      }
+      return saveNow(cmd);
+    });
+  }
+
+  function quiet(ms) {
+    try {
+      var w = vendorWindow();
+      return !w || !w.__officedraxQuiet || w.__officedraxQuiet(ms);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function saveNow(cmd) {
     var payload = cmd.ext ? { targetExt: String(cmd.ext).toUpperCase() } : {};
-    send('document:save', payload, 600000)
+    return send('document:save', payload, 600000)
       .then(function (p) {
         var file = p.file;
         if (!file) throw new Error('Der Editor hat keine Datei geliefert.');
@@ -208,7 +231,7 @@
       var c = typeof json === 'string' ? JSON.parse(json) : json;
       try {
         var ww = vendorWindow();
-        if (ww && ww.__officedraxWake) ww.__officedraxWake();
+        if (c.purpose !== 'recovery' && ww && ww.__officedraxWake) ww.__officedraxWake();
       } catch (e) {}
       switch (c.cmd) {
         case 'save':
