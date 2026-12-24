@@ -11,10 +11,12 @@
 //  5. Große Schriften für Chinesisch/Japanisch/Koreanisch/Tibetisch auslagern: Sie liegen
 //     nicht in der APK, sondern als Download in einem GitHub-Release; die App lädt sie nur,
 //     wenn ein Dokument sie braucht (fonts-ondemand.json beschreibt sie).
+//  6. Wörterbücher für die Rechtschreibprüfung (dictionaries.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import { installDictionaries } from './dictionaries.mjs';
 
 const out = process.argv[2];
 if (!out || !fs.existsSync(out)) {
@@ -144,8 +146,11 @@ if (extraDir) {
   console.log(`${moved.length} Schriften (${mb.toFixed(1)} MB) ausgelagert → Release ${tag}`);
 }
 
+// 6) Wörterbücher
+await installDictionaries(out);
+
 // Pflichtdateien prüfen
-for (const f of ['editor.html', 'web-apps/apps/api/documents/api.js', 'sdkjs/common/AllFonts.js']) {
+for (const f of ['editor.html', 'web-apps/apps/api/documents/api.js', 'sdkjs/common/AllFonts.js', 'dictionaries/de_DE/de_DE.dic']) {
   if (!fs.existsSync(path.join(out, f))) {
     console.error(`Fehlt: ${f}`);
     process.exit(1);

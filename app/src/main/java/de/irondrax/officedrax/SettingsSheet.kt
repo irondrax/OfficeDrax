@@ -122,6 +122,14 @@ class SettingsSheet(
             autoHideSwitch.toggle()
         }
 
+        val spellSwitch = MaterialSwitch(ctx).apply {
+            isChecked = prefs.spellCheck
+            setOnCheckedChangeListener { _, checked -> prefs.spellCheck = checked }
+        }
+        row(R.drawable.ic_spellcheck, R.string.settings_spell, activity.getString(R.string.settings_spell_hint), spellSwitch) {
+            spellSwitch.toggle()
+        }
+
         // ---- App
         root.addView(MaterialDivider(ctx).apply { setPadding(0, dp(8), 0, 0) })
         header(R.string.settings_section_app)

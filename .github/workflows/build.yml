@@ -52,7 +52,7 @@ jobs:
           path: |
             app/src/main/assets/www
             .engine-fonts
-          key: engine-v2-${{ hashFiles('engine.lock', 'scripts/prepare-engine.sh', 'scripts/postprocess-engine.mjs') }}
+          key: engine-v2-${{ hashFiles('engine.lock', 'scripts/prepare-engine.sh', 'scripts/postprocess-engine.mjs', 'scripts/dictionaries.mjs') }}
 
       - name: Editor-Engine bauen
         if: steps.engine-cache.outputs.cache-hit != 'true'

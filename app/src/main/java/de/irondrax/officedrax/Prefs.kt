@@ -26,6 +26,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("auto_hide_toolbar", false)
         set(value) = sp.edit().putBoolean("auto_hide_toolbar", value).apply()
 
+    /** Rechtschreibprüfung (Deutsch/Englisch) in Word und PowerPoint. */
+    var spellCheck: Boolean
+        get() = sp.getBoolean("spell_check", true)
+        set(value) = sp.edit().putBoolean("spell_check", value).apply()
+
     /** Hinweiskarte „Als Standard-App festlegen“ ausgeblendet. */
     var defaultCardDismissed: Boolean
         get() = sp.getBoolean("default_card_dismissed", false)

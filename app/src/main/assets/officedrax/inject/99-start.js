@@ -3,6 +3,7 @@
   if (isEditorPage) installConfigHook();
   if (isVendorFrame) {
     if (kind !== 'cell') removeScrollbars();
+    installSpelling();
     installVendorTweaks();
   }
 })();

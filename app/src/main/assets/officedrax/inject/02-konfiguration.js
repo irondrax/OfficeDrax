@@ -63,7 +63,11 @@
       var layout = (c.layout = c.layout && typeof c.layout === 'object' ? c.layout : {});
       layout.leftMenu = false; // Suche sitzt oben im Kopf
       layout.rightMenu = false;
-      c.features = assign(c.features, { featuresTips: false });
+      c.features = assign(c.features, {
+        featuresTips: false,
+        // Rechtschreibung (Word, PowerPoint): Schalter in den Einstellungen der App
+        spellcheck: { mode: design.spell && (type === 'word' || type === 'slide'), change: false },
+      });
       c.compactHeader = true;
       c.compactToolbar = false; // true würde die Leiste ganz einklappen
       c.toolbarHideFileName = true;

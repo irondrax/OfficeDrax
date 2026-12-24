@@ -121,6 +121,8 @@
     <string name="settings_compact_hint">Kleinere Werkzeuge im Editor – mehr Platz für das Dokument.</string>
     <string name="settings_auto_hide">Werkzeugleiste beim Scrollen einklappen</string>
     <string name="settings_auto_hide_hint">Nach unten scrollen blendet sie aus, nach oben wieder ein.</string>
+    <string name="settings_spell">Rechtschreibprüfung</string>
+    <string name="settings_spell_hint">Deutsch und Englisch, in Word und PowerPoint. Gilt ab dem nächsten Öffnen.</string>
     <string name="search_hint">Dokumente durchsuchen</string>
     <string name="search_reset">Zurücksetzen</string>
     <string name="settings_clear_recents">„Zuletzt verwendet“ leeren</string>

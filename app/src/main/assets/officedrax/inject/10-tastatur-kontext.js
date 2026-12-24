@@ -5,16 +5,18 @@
    * Word: Das unsichtbare Eingabefeld des Editors wird nach jedem Wort geleert. Tastaturen wie
    * SwiftKey sehen dann vor dem Cursor nichts, halten jedes Wort für einen Satzanfang und
    * schreiben es groß. Stattdessen steht im Feld jetzt der echte Text vor dem Cursor (bis zu
-   * 40 Zeichen des Absatzes). Was die Tastatur in diesem Feld löscht oder ersetzt (Rücktaste,
+   * CONTEXT_CHARS Zeichen). Was die Tastatur in diesem Feld löscht oder ersetzt (Rücktaste,
    * Wortkorrektur, erneutes Bearbeiten eines Wortes), wird hier in Rücktasten und Texteingaben
    * für das Dokument übersetzt – dadurch bleiben Feld und Dokument immer gleich.
    *
    * Cursor mit der Leertaste bewegen (SwiftKey, Gboard: Leertaste halten und wischen): Die Tastatur
    * verschiebt dabei den Cursor im Feld. Damit das auch nach rechts geht, steht hinter dem Cursor
    * zusätzlich der Text danach („areaTail“; für den Editor unsichtbar). Jede Verschiebung wird als
-   * Pfeiltaste ans Dokument weitergegeben.
+   * Pfeiltaste ans Dokument weitergegeben. Der Ausschnitt reicht über Absatzgrenzen hinweg und wird
+   * während der Bewegung nicht ausgetauscht – sonst springt der Cursor, wenn der Finger kurz ruht.
    */
-  var CONTEXT_CHARS = 40;
+  var CONTEXT_CHARS = 400;
+  var EDGE_CHARS = 25; // so nah am Rand des Ausschnitts wird er nach einer Pause neu gefüllt
   var areaTail = ''; // Text nach dem Cursor im Feld (nur für die Tastatur)
   function installTypingContext() {
     if (kind !== 'word') return;
@@ -66,7 +68,10 @@
                 busy = false;
               }
               var last = added.length ? added[added.length - 1] : '';
-              if (last === ' ' || last === '.' || last === ',' || now.length > 2 * CONTEXT_CHARS) this.clear();
+              // Über eine Absatzgrenze gelöscht: Feld aus dem Dokument neu füllen (bei Listen entfernt
+              // die erste Rücktaste nur das Aufzählungszeichen)
+              var crossed = old.slice(same).indexOf('\n') >= 0;
+              if (crossed || last === ' ' || last === '.' || last === ',' || now.length > 2 * CONTEXT_CHARS) this.clear();
               return;
             }
           }
@@ -117,10 +122,26 @@
       // Cursorbewegung der Tastatur → Pfeiltasten im Dokument
       var lastKey = 0;
       var reseedTimer = 0;
-      function scheduleReseed(ms) {
+      /** Steht im Feld noch der Text rund um den Cursor – mit genug Platz in beide Richtungen? */
+      function contextFits() {
+        try {
+          var head = textAroundCursor(false);
+          var tail = textAroundCursor(true);
+          if (head == null || tail == null) return false;
+          var text = ctx.Text || '';
+          var n = Math.min(head.length, text.length);
+          var k = Math.min(tail.length, areaTail.length);
+          if (head.slice(head.length - n) !== text.slice(text.length - n) || tail.slice(0, k) !== areaTail.slice(0, k)) return false;
+          return (n >= EDGE_CHARS || n === head.length) && (k >= EDGE_CHARS || k === tail.length);
+        } catch (e) {
+          return false;
+        }
+      }
+      function scheduleReseed(ms, onlyIfNeeded) {
         clearTimeout(reseedTimer);
         reseedTimer = setTimeout(function () {
           reseedTimer = 0;
+          if (onlyIfNeeded && !ctx.IsComposition && contextFits()) return;
           if (window.__officedraxSeedContext && !ctx.IsComposition) window.__officedraxSeedContext();
         }, ms);
       }
@@ -141,7 +162,13 @@
         var code = s0 < expected ? 37 : 39;
         busy = true;
         try {
-          for (var i = 0; i < steps; i++) ctx.emulateKeyDownApi(code);
+          // Mehrere Schritte auf einmal: nur beim letzten die Oberfläche auffrischen
+          var d = Asc.editor.WordControl.m_oLogicDocument;
+          for (var i = 1; i < steps; i++) {
+            if (code === 37) d.MoveCursorLeft(false, false);
+            else d.MoveCursorRight(false, false);
+          }
+          ctx.emulateKeyDownApi(code);
           // Feldinhalt bleibt gleich, nur die Grenze zwischen „davor“ und „danach“ wandert mit
           ctx.Text = v.slice(0, s0);
           ctx.TextBeforeComposition = '';
@@ -150,8 +177,9 @@
         } finally {
           busy = false;
         }
-        // nach einer Pause neu füllen (Cursor wieder in die Mitte des Ausschnitts)
-        scheduleReseed(900);
+        // Nach einer Pause prüfen, ob Feld und Dokument noch zusammenpassen
+        // (am Rand des Ausschnitts gleich, damit es ohne Halt weitergeht).
+        scheduleReseed(s0 === 0 || s0 === v.length ? 120 : 700, true);
       }
       document.addEventListener('selectionchange', onCaret);
       var hooked = null;
@@ -188,34 +216,30 @@
     return textAroundCursor(false);
   }
 
-  /** Text vor (bzw. nach) dem Cursor im selben Absatz, höchstens CONTEXT_CHARS Zeichen. */
+  /** Text eines Absatzes, wie ihn der Cursor durchläuft (ohne Aufzählungszeichen, ohne Absatzende). */
+  function paragraphText(para) {
+    var text = para.GetText({ Numbering: false });
+    return typeof text === 'string' ? text.replace(/[\r\n]+$/, '') : null;
+  }
+
+  /**
+   * Text vor (bzw. nach) dem Cursor, etwa CONTEXT_CHARS Zeichen. Reicht der Absatz nicht, folgen die
+   * Nachbarabsätze (durch \n getrennt – der Schritt über die Absatzgrenze ist eine Pfeiltaste).
+   */
   function textAroundCursor(after) {
     var api = Asc.editor;
     var d = api.WordControl && api.WordControl.m_oLogicDocument;
     if (!d || (d.IsSelectionUse && d.IsSelectionUse())) return null;
     var para = d.GetCurrentParagraph && d.GetCurrentParagraph();
-    if (!para || !para.getCurrentPos || !para.Get_LeftPos || !para.Get_RightPos || !para.SetSelectionContentPos) return null;
-    var SearchPos = (window.AscWord && AscWord.CParagraphSearchPos) || window.CParagraphSearchPos;
-    if (!SearchPos) return null;
+    if (!para || !para.getCurrentPos || !para.Get_StartPos || !para.Get_EndPos || !para.SetSelectionContentPos) return null;
     var cur = para.getCurrentPos();
-    var sp = new SearchPos();
-    var pos = cur;
-    var n = 0;
-    while (n < CONTEXT_CHARS) {
-      sp.Reset();
-      if (after) para.Get_RightPos(sp, pos, false);
-      else para.Get_LeftPos(sp, pos);
-      if (!sp.IsFound()) break;
-      pos = sp.GetPos().Copy();
-      n++;
-    }
-    if (!n) return '';
     var state = d.SaveDocumentState();
     var text = null;
     try {
       d.StartSelectionFromCurPos();
-      para.SetSelectionContentPos(cur, pos, false);
-      text = para.GetSelectedText(true);
+      if (after) para.SetSelectionContentPos(cur, para.Get_EndPos(false), false);
+      else para.SetSelectionContentPos(para.Get_StartPos(), cur, false);
+      text = para.GetSelectedText(true, { Numbering: false });
     } finally {
       // Auswahl vollständig zurücknehmen – sonst löscht die nächste Rücktaste den ganzen Bereich.
       if (para.RemoveSelection) para.RemoveSelection();
@@ -223,13 +247,30 @@
       if (para.Selection && para.Selection.Use && !(d.IsSelectionUse && d.IsSelectionUse())) para.Selection.Use = false;
     }
     if (typeof text !== 'string') return null;
-    // Nur der Absatz selbst (keine Umbrüche) – genau das, was die Korrektur nachprüfen kann.
+    // Umbrüche innerhalb des Absatzes: nur bis dorthin – genau das, was die Korrektur nachprüfen kann.
+    var stop;
     if (after) {
-      var end = text.search(/[\r\n]/);
-      return end >= 0 ? text.slice(0, end) : text;
+      stop = text.search(/[\r\n]/);
+      if (stop >= 0) return text.slice(0, stop);
+    } else {
+      stop = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'));
+      if (stop >= 0) return text.slice(stop + 1).slice(-CONTEXT_CHARS);
     }
-    var cut = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'));
-    return cut >= 0 ? text.slice(cut + 1) : text;
+    try {
+      var p = para;
+      while (text.length < CONTEXT_CHARS) {
+        p = after ? p.Get_DocumentNext && p.Get_DocumentNext() : p.Get_DocumentPrev && p.Get_DocumentPrev();
+        var t = p && p.IsParagraph && p.IsParagraph() ? paragraphText(p) : null;
+        if (t == null || /[\r\n]/.test(t)) {
+          // Tabelle, Seitenumbruch o. Ä.: Hier endet der Ausschnitt. Ein \n lässt den Schritt dorthin
+          // zu; danach wird neu gefüllt. Nur am Anfang/Ende des Dokuments geht es nicht weiter.
+          if (p || para.Parent !== d) text = after ? text + '\n' : '\n' + text;
+          break;
+        }
+        text = after ? text + '\n' + t : t + '\n' + text;
+      }
+    } catch (e) {}
+    return after ? text.slice(0, CONTEXT_CHARS) : text.slice(-CONTEXT_CHARS);
   }
 
   function seedTypingContext(ctx) {

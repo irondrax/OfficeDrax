@@ -185,3 +185,7 @@ Der Signaturschlüssel liegt **nicht** im Repository, sondern in den Repository-
 OfficeDrax steht unter der **GNU AGPL-3.0** (siehe [LICENSE](LICENSE)), da es die AGPL-lizenzierten
 ONLYOFFICE-Editoren enthält. ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein
 offizielles ONLYOFFICE-Produkt und steht in keiner Verbindung zu Ascensio System SIA, Microsoft oder Apple.
+
+Rechtschreibprüfung: Die Hunspell-Wörterbücher werden beim Bauen aus npm geladen
+(`scripts/dictionaries.mjs`). Deutsch: igerman98, © Björn Jacke, GPL-2.0 oder GPL-3.0. Englisch: SCOWL,
+MIT/BSD. Die Lizenztexte liegen in der App neben den Wörterbüchern.

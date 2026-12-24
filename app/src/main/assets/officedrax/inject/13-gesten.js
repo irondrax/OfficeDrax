@@ -832,6 +832,10 @@
         'position:fixed;overflow:hidden;pointer-events:none;z-index:2147483000;contain:strict;' +
         'left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;' +
         'background:' + background + ';';
+      // Die Dokumentfläche reicht ein Stück unter die Werkzeugleiste – diese nicht überdecken
+      var bar = document.getElementById('toolbar');
+      var hidden = bar ? bar.getBoundingClientRect().bottom - rect.top : 0;
+      if (hidden > 0) box.style.clipPath = 'inset(' + hidden + 'px 0 0 0)';
       canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;';
       box.appendChild(canvas);
       document.body.appendChild(box);
