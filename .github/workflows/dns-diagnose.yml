@@ -6,13 +6,11 @@ permissions: {}
 jobs:
   dns:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: standard, dns: "" }
-          - { name: dns-server, dns: "-dns-server 8.8.8.8" }
+        name: [a, b, c]
     steps:
       - name: Runner
         run: |
@@ -29,5 +27,5 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none ${{ matrix.dns }}
-          script: for h in api.github.com github.com example.com; do echo "DIAG ${{ matrix.name }} emulator $h - $(adb shell ping -c1 -W3 $h 2>&1 | head -1)"; done
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: for i in $(seq 1 24); do echo "DIAG $i $(date +%T) emulator=$(adb shell ping -c1 -W3 api.github.com 2>&1 | head -1 | cut -c1-60) runner=$(getent ahostsv4 api.github.com | head -1 | cut -d' ' -f1)"; sleep 25; done
