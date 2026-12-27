@@ -329,9 +329,15 @@ sleep 4
 adb exec-out screencap -p > "$OUT/home.png"
 
 # Ordner-Ansicht (leer öffnet sie die Ordnerauswahl des Systems – das Bild zeigt, was der Nutzer sieht)
-adb shell am start -W -n $PKG/.FolderActivity >/dev/null 2>&1
-sleep 3
+adb shell am force-stop $PKG
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.TEST_FOLDERS true >/dev/null
+sleep 6
+adb exec-out screencap -p > "$OUT/folders-picker.png"
+adb shell input keyevent KEYCODE_BACK; sleep 3
 adb exec-out screencap -p > "$OUT/folders.png"
+if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG/.FolderActivity" && ! adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "CHECK ordner ok"
+else echo "Ordner-Ansicht nicht aktiv"; status=1; adb logcat -d | grep -A15 "FATAL EXCEPTION" | head -40; fi
 
 # Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
@@ -348,7 +354,7 @@ adb exec-out screencap -p > "$OUT/settings-sheet.png"
 if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK settings-sheet ok"; else echo "Startseite mit Einstellungen nicht aktiv"; status=1; fi
 
 # Von Hand gestarteter Lauf: neue Ansichten zusätzlich ins Log (die Artefakte sind nicht überall abrufbar)
-if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
+if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then
   for shot in home folders settings-sheet; do
     echo "BILD $shot ANFANG"; base64 "$OUT/$shot.png"; echo "BILD $shot ENDE"
   done

@@ -64,6 +64,8 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TEST_RECOVERY = "de.irondrax.officedrax.TEST_RECOVERY"
         /** Nur für den CI-Test: Stimme laden, zwei Sätze vorlesen und das Ergebnis loggen. */
         const val EXTRA_TEST_SPEECH = "de.irondrax.officedrax.TEST_SPEECH"
+        /** Nur für den CI-Test: Ordner-Ansicht öffnen. */
+        const val EXTRA_TEST_FOLDERS = "de.irondrax.officedrax.TEST_FOLDERS"
     }
 
     private lateinit var prefs: Prefs
@@ -675,6 +677,10 @@ class MainActivity : AppCompatActivity() {
 
     /** Beim Start höchstens alle 12 Stunden still nachsehen; bei neuer Version ein Hinweis. */
     private fun autoCheckUpdates() {
+        if (intent.getBooleanExtra(EXTRA_TEST_FOLDERS, false)) {
+            startActivity(Intent(this, FolderActivity::class.java))
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_TEST_SPEECH, false)) {
             testSpeech()
             return
