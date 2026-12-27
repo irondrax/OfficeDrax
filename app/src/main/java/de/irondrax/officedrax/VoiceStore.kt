@@ -20,13 +20,13 @@ import java.security.MessageDigest
 
 /**
  * Die Stimme zum Vorlesen („Supertonic 3“, spricht Deutsch und Englisch). Sie liegt nicht in der
- * APK: Beim ersten Vorlesen lädt die App sie nach Rückfrage einmalig herunter (geprüft per SHA-256);
+ * APK: Beim ersten Vorlesen lädt die App sie nach Rückfrage einmalig herunter (geprüft per SHA-256, siehe checksum.txt im Release tts-models);
  * danach entsteht die Sprache komplett auf dem Gerät.
  */
 object VoiceStore {
     private const val NAME = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
     private const val URL_ = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$NAME.tar.bz2"
-    private const val SHA256 = "db3da97c2dcb2681d88a6f9adb875f94853d551bfbd8b44744a36202b249b93b"
+    private const val SHA256 = "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"
     const val DOWNLOAD_BYTES = 128_774_318L
     private const val UNPACKED_BYTES = 146_000_000L
 

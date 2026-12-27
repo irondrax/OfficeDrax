@@ -346,4 +346,11 @@ adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_SETTINGS true >/dev/n
 sleep 4
 adb exec-out screencap -p > "$OUT/settings-sheet.png"
 if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK settings-sheet ok"; else echo "Startseite mit Einstellungen nicht aktiv"; status=1; fi
+
+# Von Hand gestarteter Lauf: neue Ansichten zusätzlich ins Log (die Artefakte sind nicht überall abrufbar)
+if [ "${GITHUB_EVENT_NAME:-}" = workflow_dispatch ]; then
+  for shot in home folders settings-sheet; do
+    echo "BILD $shot ANFANG"; base64 "$OUT/$shot.png"; echo "BILD $shot ENDE"
+  done
+fi
 exit $status
