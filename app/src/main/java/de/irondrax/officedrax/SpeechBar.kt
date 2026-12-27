@@ -92,6 +92,7 @@ class SpeechBar(
             paragraphs = paras.size
             val from = chunks.indexOfFirst { it.index >= first }.coerceAtLeast(0)
             followed = -1
+            Speaker.taskId = activity.taskId
             Speaker.start(activity, owner, title(), chunks, from, prefs.voice, prefs.voiceSpeed)
             runCatching { SpeechService.start(activity) }
             watch()

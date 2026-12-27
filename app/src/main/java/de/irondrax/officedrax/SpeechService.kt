@@ -1,5 +1,7 @@
 package de.irondrax.officedrax
 
+import android.app.Activity
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,6 +18,7 @@ import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -106,10 +109,9 @@ class SpeechService : Service() {
             Icon.createWithResource(this, icon), getString(title),
             PendingIntent.getService(this, 0, Intent(this, SpeechService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
         ).build()
-        // Antippen holt den offenen Editor nach vorn, ohne ihn neu zu starten
         val open = PendingIntent.getActivity(
             this, 0,
-            Intent(this, EditorActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, SpeechOpenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK),
             PendingIntent.FLAG_IMMUTABLE,
         )
         return Notification.Builder(this, CHANNEL)
@@ -149,5 +151,19 @@ class SpeechService : Service() {
         private const val STOP = "de.irondrax.officedrax.SPEECH_STOP"
 
         fun start(context: Context) = ContextCompat.startForegroundService(context, Intent(context, SpeechService::class.java))
+    }
+}
+
+/**
+ * Antippen der Benachrichtigung: holt den Editor nach vorn, der gerade vorliest – auch wenn er in
+ * der Aufgabe einer anderen App steckt (z. B. aus einer E-Mail geöffnet). Zeigt selbst nichts an.
+ */
+class SpeechOpenActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        getSystemService(ActivityManager::class.java).appTasks
+            .firstOrNull { runCatching { @Suppress("DEPRECATION") it.taskInfo.id == Speaker.taskId }.getOrDefault(false) }
+            ?.moveToFront()
+        finish()
     }
 }

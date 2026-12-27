@@ -41,9 +41,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("keep_versions", true)
         set(value) = sp.edit().putBoolean("keep_versions", value).apply()
 
-    /** Stimme zum Vorlesen (0–9, siehe VoiceStore) und Tempo. */
+    /** Stimme zum Vorlesen (0–9, siehe VoiceStore; Vorgabe 5 = Männerstimme 1) und Tempo. */
     var voice: Int
-        get() = sp.getInt("voice", 2).coerceIn(0, VoiceStore.VOICES - 1)
+        get() = sp.getInt("voice", 5).coerceIn(0, VoiceStore.VOICES - 1)
         set(value) = sp.edit().putInt("voice", value).apply()
 
     var voiceSpeed: Float

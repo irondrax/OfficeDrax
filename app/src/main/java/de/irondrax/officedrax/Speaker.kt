@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -57,6 +58,10 @@ object Speaker {
     var owner: String? = null
         private set
 
+    /** Aufgabe (Task), in der dieser Editor liegt – für das Antippen der Benachrichtigung. */
+    @Volatile
+    var taskId = -1
+
     private lateinit var app: Context
     private var chunks: List<SpeechText.Chunk> = emptyList()
     private var job: Job? = null
@@ -68,6 +73,9 @@ object Speaker {
 
     @Volatile
     private var track: AudioTrack? = null
+
+    /** Bisher an [track] übergebene Töne. */
+    private var written = 0
 
     @Volatile
     private var voice = 0
@@ -104,7 +112,7 @@ object Speaker {
         if (!_state.value.active || paused) return
         paused = true
         runCatching { track?.pause() }
-        _state.value = _state.value.copy(playing = false)
+        _state.update { it.copy(playing = false) }
         releaseWakeLock()
     }
 
@@ -115,7 +123,7 @@ object Speaker {
         acquireWakeLock()
         paused = false
         runCatching { track?.play() }
-        _state.value = _state.value.copy(playing = true)
+        _state.update { it.copy(playing = true) }
     }
 
     /** Einen Absatz vor bzw. zurück (zurück: erst an den Anfang des laufenden Absatzes). */
@@ -168,23 +176,23 @@ object Speaker {
     private fun play(from: Int) {
         val old = job
         runCatching { track?.pause() }
-        _state.value = _state.value.copy(waiting = true, chunk = from, paragraph = chunks[from].index)
+        _state.update { it.copy(waiting = true, chunk = from, paragraph = chunks[from].index) }
         val list = chunks
         job = scope.launch {
             old?.cancelAndJoin()
             try {
                 run(list, from)
                 ensureActive()
-                _state.value = _state.value.copy(active = false, playing = false, waiting = false, finished = true)
+                _state.update { it.copy(active = false, playing = false, waiting = false, finished = true) }
                 abandonFocus()
                 releaseWakeLock()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) { // auch UnsatisfiedLinkError, OutOfMemoryError
                 DiagLog.note("Vorlesen fehlgeschlagen", e.toString())
-                _state.value = _state.value.copy(
+                _state.update { it.copy(
                     active = false, playing = false, waiting = false, error = e.message ?: e.javaClass.simpleName,
-                )
+                ) }
                 abandonFocus()
                 releaseWakeLock()
             }
@@ -193,17 +201,20 @@ object Speaker {
 
     private suspend fun run(list: List<SpeechText.Chunk>, from: Int) = coroutineScope {
         val ready = Channel<Sound>(3)
+        val done = java.util.concurrent.atomic.AtomicInteger(from)
         val producer = launch(Dispatchers.Default) {
             for (i in from until list.size) {
                 ensureActive()
-                ready.send(synthesize(list[i], i))
+                val sound = synthesize(list[i], i)
+                done.set(i + 1)
+                ready.send(sound)
             }
             ready.close()
         }
         try {
             for (sound in ready) {
                 playSound(sound, list[sound.index])
-                _state.value = _state.value.copy(waiting = ready.isEmpty && sound.index < list.lastIndex)
+                _state.update { it.copy(waiting = done.get() <= sound.index + 1 && sound.index < list.lastIndex) }
             }
             drain()
         } finally {
@@ -255,10 +266,11 @@ object Speaker {
 
     private suspend fun playSound(sound: Sound, chunk: SpeechText.Chunk) = coroutineScope {
         val t = track ?: newTrack(sound.rate).also {
+            written = 0
             track = it
             if (!paused) it.play()
         }
-        _state.value = _state.value.copy(waiting = false, chunk = sound.index, paragraph = chunk.index)
+        _state.update { it.copy(waiting = false, chunk = sound.index, paragraph = chunk.index) }
         wakeLock?.let { if (it.isHeld) it.acquire(WAKE_MS) }
         var at = 0
         while (at < sound.samples.size) {
@@ -270,6 +282,7 @@ object Speaker {
             val n = t.write(sound.samples, at, minOf(2048, sound.samples.size - at), AudioTrack.WRITE_NON_BLOCKING)
             if (n < 0) throw IllegalStateException("AudioTrack $n")
             at += n
+            written += n
             // Puffer voll (oder gerade angehalten): kurz warten statt zu blockieren
             if (n == 0) {
                 if (!paused && t.playState != AudioTrack.PLAYSTATE_PLAYING) t.play()
@@ -278,20 +291,26 @@ object Speaker {
         }
     }
 
-    /** Den Rest im Puffer noch ausspielen lassen. */
+    /**
+     * Den Rest im Puffer noch ausspielen lassen: Stille nachschieben und warten, bis der letzte Ton
+     * durch ist (AudioTrack.stop() meldet danach keine Position mehr, flush() schnitte das Ende ab).
+     */
     private suspend fun drain() = coroutineScope {
         val t = track ?: return@coroutineScope
-        t.stop()
+        val end = written
+        val silence = FloatArray(t.bufferSizeInFrames)
         var last = -1
-        while (isActive) {
-            if (paused) {
-                delay(60)
-                continue
+        var idle = 0
+        var at = 0
+        while (isActive && idle < 20) {
+            if (!paused) {
+                if (at < silence.size) at += max(0, t.write(silence, at, silence.size - at, AudioTrack.WRITE_NON_BLOCKING))
+                val head = t.playbackHeadPosition
+                if (head >= end) break
+                if (head == last) idle++ else idle = 0
+                last = head
             }
-            val head = t.playbackHeadPosition
-            if (head == last) break
-            last = head
-            delay(120)
+            delay(50)
         }
     }
 
