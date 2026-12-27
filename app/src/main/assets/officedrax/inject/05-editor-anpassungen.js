@@ -192,6 +192,7 @@
     installHistory();
     if (kind !== 'pdf') installReplace();
     window.__officedraxState = vendorState;
+    if (kind === 'pdf') installPdfForms();
     if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
   }
 

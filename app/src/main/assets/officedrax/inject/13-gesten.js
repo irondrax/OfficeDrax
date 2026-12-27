@@ -1532,10 +1532,17 @@
           }
         }
         // PDF: Text gibt es nur in Kommentaren/Textfeldern – Tastatur erst beim Doppeltippen.
-        var wantKeyboard = (kind !== 'cell' && kind !== 'pdf') || isDouble;
+        // Formularfelder: Textfeld mit Tastatur, Auswahlliste mit Liste, Kästchen ohne beides.
+        var formField = kind === 'pdf' && !toolActive() ? pdfFieldAt(viewer(), s.start.clientX, s.start.clientY) : null;
+        var wantKeyboard = formField ? formField.text : (kind !== 'cell' && kind !== 'pdf') || isDouble;
         setKeyboard(wantKeyboard);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);
+        if (formField && formField.list) {
+          setTimeout(function () {
+            showFieldList(formField.field, s.start.clientX, s.start.clientY);
+          }, 60);
+        }
         // Doppeltippen markiert das Wort. Die Engine erkennt den Doppelklick selbst nur, wenn beide
         // Klicks dicht beieinander liegen (öffnet sich dazwischen die Tastatur, klappt das nicht
         // immer) – dann das Wort am Cursor direkt markieren.
