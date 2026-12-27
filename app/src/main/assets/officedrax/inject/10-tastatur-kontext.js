@@ -18,6 +18,7 @@
   var CONTEXT_CHARS = 400;
   var EDGE_CHARS = 25; // so nah am Rand des Ausschnitts wird er nach einer Pause neu gefüllt
   var areaTail = ''; // Text nach dem Cursor im Feld (nur für die Tastatur)
+  var caretMoved = false; // Cursor über die Tastatur bewegt, Feld seitdem nicht neu gefüllt
   function installTypingContext() {
     if (kind !== 'word') return;
     var timer = setInterval(function () {
@@ -40,7 +41,7 @@
             // das Wort aus dem Dokument nehmen, die Komposition fügt es neu ein.
             var word = Array.from((e && e.data) || '');
             var tail = old.slice(old.length - word.length).join('');
-            if (word.length && word.length <= old.length && tail === word.join('')) {
+            if (word.length && word.length <= old.length && tail === word.join('') && matchesDocument(tail)) {
               busy = true;
               try {
                 this.removeText(word.length);
@@ -56,9 +57,15 @@
             if (removed > 0) {
               // Gelöscht oder ersetzt: als Rücktasten + Eingabe ins Dokument übertragen.
               var added = now.slice(same);
+              var gone = old.slice(same);
+              if ((removed > 1 || added.length) && !matchesDocument(gone.join(''))) {
+                // Vor dem Cursor steht im Dokument etwas anderes: nichts Falsches löschen, neu füllen
+                this.clear();
+                return;
+              }
               busy = true;
               try {
-                this.removeText(removed);
+                removeFromDocument(this, gone);
                 if (added.length) {
                   this.addTextCodes(added.map(function (c) { return c.codePointAt(0); }));
                 }
@@ -70,7 +77,7 @@
               var last = added.length ? added[added.length - 1] : '';
               // Über eine Absatzgrenze gelöscht: Feld aus dem Dokument neu füllen (bei Listen entfernt
               // die erste Rücktaste nur das Aufzählungszeichen)
-              var crossed = old.slice(same).indexOf('\n') >= 0;
+              var crossed = /[\n\uFFFC]/.test(gone.join(''));
               if (crossed || last === ' ' || last === '.' || last === ',' || now.length > 2 * CONTEXT_CHARS) this.clear();
               return;
             }
@@ -173,6 +180,7 @@
           ctx.Text = v.slice(0, s0);
           ctx.TextBeforeComposition = '';
           areaTail = v.slice(s0);
+          caretMoved = true;
         } catch (e) {
         } finally {
           busy = false;
@@ -216,10 +224,81 @@
     return textAroundCursor(false);
   }
 
-  /** Text eines Absatzes, wie ihn der Cursor durchläuft (ohne Aufzählungszeichen, ohne Absatzende). */
-  function paragraphText(para) {
-    var text = para.GetText({ Numbering: false });
-    return typeof text === 'string' ? text.replace(/[\r\n]+$/, '') : null;
+  /** Nach einer Cursorbewegung: Steht der Text, den die Tastatur löschen will, wirklich vor dem Cursor? */
+  function matchesDocument(text) {
+    if (!caretMoved) return true;
+    var head = textBeforeCursor();
+    return head != null && head.slice(-text.length) === text;
+  }
+
+  /**
+   * Zeichen vor dem Cursor löschen. Am Anfang eines Listenpunkts entfernt die erste Rücktaste nur das
+   * Aufzählungszeichen – löscht die Tastatur mehrere Zeichen auf einmal, sind dort mehr Rücktasten
+   * nötig, bis die Absätze verbunden sind.
+   */
+  function removeFromDocument(ctx, chars) {
+    if (chars.length < 2 || chars.indexOf('\n') < 0) {
+      ctx.removeText(chars.length);
+      return;
+    }
+    var d = Asc.editor.WordControl.m_oLogicDocument;
+    for (var i = chars.length - 1; i >= 0; i--) {
+      var para = chars[i] === '\n' ? d.GetCurrentParagraph() : null;
+      var prev = para && para.Get_DocumentPrev();
+      var tries = prev && prev.IsParagraph && prev.IsParagraph() && para.GetNumPr() ? 4 : 1;
+      var count = para && para.Parent.Content.length;
+      do {
+        ctx.removeText(1);
+      } while (--tries > 0 && d.GetCurrentParagraph() === para && para.Parent.Content.length === count);
+    }
+  }
+
+  /**
+   * Text eines Absatzes ab dem Cursor (pos; null: ab Anfang bzw. Ende), höchstens CONTEXT_CHARS Zeichen.
+   * Endet an Zeilenumbrüchen (stop: 'break') und an Bildern, Feldern, Formeln, Fußnoten ('object').
+   */
+  function paragraphText(para, pos, after) {
+    var out = [];
+    var stop = '';
+    function walk(node, at, depth) {
+      var isRun = node instanceof AscWord.CRun;
+      var list = node.Content;
+      var i = at ? at.Get(depth) : after ? 0 : list.length;
+      if (!after && (isRun || !at)) i--;
+      for (; i >= 0 && i < list.length && !stop && out.length < CONTEXT_CHARS; i += after ? 1 : -1) {
+        var item = list[i];
+        if (!isRun) {
+          if (item.Type === 38) stop = 'object'; // Formel
+          else if (item.Content) walk(item, at, depth + 1);
+          at = null;
+          continue;
+        }
+        switch (item.Type) {
+          case 1: // Zeichen
+          case 2: // Leerzeichen
+            out.push(String.fromCodePoint(item.GetCodePoint()));
+            break;
+          case 21: // Tabulator
+            out.push(' ');
+            break;
+          case 16: // Zeilen- oder Seitenumbruch
+            stop = 'break';
+            break;
+          case 22: // Bild (frei schwebende überspringt der Cursor)
+            if (item.IsInline()) stop = 'object';
+            break;
+          case 23: // Seitenzahl, Seitenanzahl, Fuß- und Endnotenzeichen
+          case 67:
+          case 57:
+          case 73:
+            stop = 'object';
+            break;
+        }
+      }
+    }
+    walk(para, pos, 0);
+    if (!after) out.reverse();
+    return { text: out.join(''), stop: stop };
   }
 
   /**
@@ -231,43 +310,25 @@
     var d = api.WordControl && api.WordControl.m_oLogicDocument;
     if (!d || (d.IsSelectionUse && d.IsSelectionUse())) return null;
     var para = d.GetCurrentParagraph && d.GetCurrentParagraph();
-    if (!para || !para.getCurrentPos || !para.Get_StartPos || !para.Get_EndPos || !para.SetSelectionContentPos) return null;
-    var cur = para.getCurrentPos();
-    var state = d.SaveDocumentState();
-    var text = null;
-    try {
-      d.StartSelectionFromCurPos();
-      if (after) para.SetSelectionContentPos(cur, para.Get_EndPos(false), false);
-      else para.SetSelectionContentPos(para.Get_StartPos(), cur, false);
-      text = para.GetSelectedText(true, { Numbering: false });
-    } finally {
-      // Auswahl vollständig zurücknehmen – sonst löscht die nächste Rücktaste den ganzen Bereich.
-      if (para.RemoveSelection) para.RemoveSelection();
-      d.LoadDocumentState(state);
-      if (para.Selection && para.Selection.Use && !(d.IsSelectionUse && d.IsSelectionUse())) para.Selection.Use = false;
-    }
-    if (typeof text !== 'string') return null;
+    if (!para || !para.getCurrentPos || !para.Content) return null;
+    var here = paragraphText(para, para.getCurrentPos(), after);
+    var text = here.text;
     // Umbrüche innerhalb des Absatzes: nur bis dorthin – genau das, was die Korrektur nachprüfen kann.
-    var stop;
-    if (after) {
-      stop = text.search(/[\r\n]/);
-      if (stop >= 0) return text.slice(0, stop);
-    } else {
-      stop = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'));
-      if (stop >= 0) return text.slice(stop + 1).slice(-CONTEXT_CHARS);
-    }
+    if (here.stop === 'break') return text;
+    // Bild o. Ä.: Ersatzzeichen, damit der Cursor darüber hinweg kann; danach wird neu gefüllt.
+    if (here.stop === 'object') return after ? text + '\uFFFC' : '\uFFFC' + text;
     try {
       var p = para;
       while (text.length < CONTEXT_CHARS) {
         p = after ? p.Get_DocumentNext && p.Get_DocumentNext() : p.Get_DocumentPrev && p.Get_DocumentPrev();
-        var t = p && p.IsParagraph && p.IsParagraph() ? paragraphText(p) : null;
-        if (t == null || /[\r\n]/.test(t)) {
-          // Tabelle, Seitenumbruch o. Ä.: Hier endet der Ausschnitt. Ein \n lässt den Schritt dorthin
+        var next = p && p.IsParagraph && p.IsParagraph() ? paragraphText(p, null, after) : null;
+        if (!next || next.stop) {
+          // Tabelle, Seitenumbruch, Absatz mit Bild o. Ä.: Hier endet der Ausschnitt. Ein \n lässt den Schritt dorthin
           // zu; danach wird neu gefüllt. Nur am Anfang/Ende des Dokuments geht es nicht weiter.
           if (p || para.Parent !== d) text = after ? text + '\n' : '\n' + text;
           break;
         }
-        text = after ? text + '\n' + t : t + '\n' + text;
+        text = after ? text + '\n' + next.text : next.text + '\n' + text;
       }
     } catch (e) {}
     return after ? text.slice(0, CONTEXT_CHARS) : text.slice(-CONTEXT_CHARS);
@@ -277,6 +338,7 @@
     try {
       if (ctx.IsComposition) return;
       var text = textBeforeCursor();
+      caretMoved = false;
       // null: Markierung o. Ä. – dann auch kein Text dahinter
       var tail = text == null ? '' : textAroundCursor(true);
       if (text == null) text = '';

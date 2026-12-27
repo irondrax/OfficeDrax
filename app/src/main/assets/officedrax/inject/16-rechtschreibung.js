@@ -24,9 +24,12 @@
     }
 
     var verdict = Object.create(null); // Absatz → true: andere Sprache als im Dokument angegeben
-    var hits = {}; // Absatz → [Wörter, die nur in der angegebenen, nur in der anderen Sprache stimmen]
+    var votes = {}; // Absatz → { Wort: 0/1 } – stimmt nur in der angegebenen (0) bzw. nur in der anderen Sprache (1)
+    var counts = {}; // Absatz → [Anzahl 0, Anzahl 1] der Wörter, die noch im Absatz stehen
     var total = [0, 0]; // dasselbe für das ganze Dokument – für Absätze ohne eindeutige Wörter
     var answered = {}; // Absatz → zuletzt verwendete Sprache
+    var mixed = {}; // Absätze, deren frühere Wörter noch nach der anderen Sprache beurteilt sind
+    var ignored = {}; // Absatz → { Wort: true } – mit „Auslassen“ übergangen
     var recheckTimer = 0;
     function useOther(id) {
       return id in verdict ? verdict[id] : total[1] > total[0];
@@ -37,15 +40,56 @@
       clearTimeout(recheckTimer);
       recheckTimer = setTimeout(function () {
         try {
-          var stale = Object.keys(answered).some(function (id) {
-            return answered[id] !== useOther(id);
+          Object.keys(answered).forEach(function (id) {
+            if (!mixed[id] && answered[id] === useOther(id)) return;
+            delete mixed[id];
+            delete answered[id];
+            var para = AscCommon.g_oTableId.Get_ById(id);
+            if (!para || !para.RestartSpellCheck) return;
+            para.SpellChecker.Words = {}; // Zwischenspeicher der Engine: alte Ergebnisse verwerfen
+            para.RestartSpellCheck();
           });
-          if (!stale) return;
-          hits = {};
-          answered = {};
-          Asc.editor.asc_restartCheckSpelling();
         } catch (e) {}
       }, 1200);
+    }
+
+    /** Wort ohne Satzzeichen am Rand (die Engine schickt Wörter auch mit Punkt oder Bindestrich). */
+    function bare(word) {
+      return String(word).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+    }
+
+    /** Eindeutige Wörter eines Absatzes zählen – nur die, die jetzt noch darin stehen. */
+    function count(id) {
+      var own = votes[id];
+      var para = AscCommon.g_oTableId.Get_ById(id);
+      var h = [0, 0];
+      var words = {};
+      if (para && para.GetText) {
+        para.GetText().split(/[^\p{L}\p{M}\p{N}'’\-]+/u).forEach(function (w) {
+          words['_' + bare(w)] = true;
+        });
+      }
+      for (var key in own) {
+        if (words[key]) h[own[key]]++;
+        else delete own[key];
+      }
+      var before = counts[id] || [0, 0];
+      total[0] += h[0] - before[0];
+      total[1] += h[1] - before[1];
+      counts[id] = h;
+      return h;
+    }
+
+    /** „Auslassen“ merken: Die Engine vergisst es, sobald der Absatz neu geprüft wird. */
+    function watchIgnore() {
+      var api = window.Asc && Asc.editor;
+      if (!api || api.__officedraxIgnore || !api.asc_ignoreMisspelledWord) return;
+      api.__officedraxIgnore = true;
+      var original = api.asc_ignoreMisspelledWord;
+      api.asc_ignoreMisspelledWord = function (item, all) {
+        if (all === false && item) (ignored[item.ParaId] = ignored[item.ParaId] || {})['_' + bare(item.Word)] = true;
+        return original.apply(this, arguments);
+      };
     }
 
     /** Anfrage an den Prüfer: Wörter doppelt, einmal je Sprache. */
@@ -69,18 +113,24 @@
       var a = m.usrCorrect.slice(0, n);
       var b = m.usrCorrect.slice(n);
       var id = m.ParagraphId;
-      var h = hits[id] || (hits[id] = [0, 0]);
+      watchIgnore();
+      var own = votes[id] || (votes[id] = {});
       for (var i = 0; i < n; i++) {
         // Wörter, die in beiden Sprachen gleich ausfallen (Zahlen, Namen, Tippfehler), sagen nichts aus
-        if (a[i] === b[i]) continue;
-        h[a[i] ? 0 : 1]++;
-        total[a[i] ? 0 : 1]++;
+        if (a[i] !== b[i]) own['_' + bare(m.usrWords[i])] = a[i] ? 0 : 1;
       }
+      var h = count(id);
       if (h[0] !== h[1]) verdict[id] = h[1] > h[0];
-      answered[id] = useOther(id);
+      else if (!h[0]) delete verdict[id];
+      var use = useOther(id);
+      if (id in answered && answered[id] !== use) mixed[id] = true;
+      answered[id] = use;
       recheckLater();
       var out = Object.assign({}, m);
-      out.usrCorrect = answered[id] ? b : a;
+      var skip = ignored[id] || {};
+      out.usrCorrect = (use ? b : a).map(function (ok, k) {
+        return ok || !!skip['_' + bare(m.usrWords[k])];
+      });
       out.usrWords = m.usrWords.slice(0, n);
       out.usrLang = m.usrLang.slice(0, n);
       return out;
