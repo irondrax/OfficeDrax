@@ -92,6 +92,16 @@ mit One UI). Dokumente verlassen das Gerät nie: Es gibt keinen Server, kein Kon
   installierten App Byte für Byte zur neuen APK zusammengesetzt und per SHA-256, Paketname, Version
   und Signatur geprüft; klappt das nicht, wird die ganze APK geladen. Auf Wunsch automatische Prüfung
   beim Start
+- **Dokumente scannen** mit der Kamera: Ränder werden erkannt, Seiten geradegerückt; mehrere Seiten
+  ergeben ein PDF (nutzt den Scanner der Google Play-Dienste)
+- **Vorlesen** von Word, PowerPoint und PDF mit natürlicher Stimme (Deutsch und Englisch, zehn
+  Stimmen, Tempo wählbar). Der gelesene Absatz wird im Dokument gezeigt; läuft bei ausgeschaltetem
+  Bildschirm weiter
+- **Passwortschutz:** geschützte DOCX, XLSX, PPTX und PDF öffnen, ändern und wieder geschützt speichern;
+  eigene Dokumente mit Passwort versehen (AES-256)
+- **Ältere Versionen:** Beim Speichern hebt die App die bisherige Fassung auf (bis zu 20 je Dokument) –
+  ansehen oder wiederherstellen
+- **Favoriten** oben auf der Startseite und **Ordner** vom Handy oder aus der Cloud direkt in der App
 - „Zuletzt verwendet“ mit Filter, „Nur lesen“-Modus, Teilen
 
 ## Installation
@@ -117,7 +127,13 @@ Dateiart, welche App sie gerade öffnet, und führt in den Android-Dialog „Öf
 - Die Editor-Engine wird aus der App selbst geladen – es gibt keinen Dokumentserver.
 - Internetverbindungen gibt es nur für die Update-Prüfung (GitHub-Releases dieses Repositorys;
   lässt sich unter Einstellungen › Updates abschalten) und für das einmalige Nachladen asiatischer
-  Schriften. Dabei wird nur die Schriftdatei abgerufen – vom Dokument wird nichts übertragen.
+  Schriften sowie – erst nach Rückfrage – der Stimme zum Vorlesen (rund 129 MB von GitHub). Dabei wird
+  nur die jeweilige Datei abgerufen – vom Dokument wird nichts übertragen.
+- Vorgelesen wird komplett auf dem Gerät. Passwörter speichert die App nicht.
+- Ältere Versionen liegen unverschlüsselt bzw. so wie die Originaldatei im privaten App-Speicher und
+  lassen sich in den Einstellungen abschalten und löschen.
+- Das Scannen übernimmt der Dokumentscanner der Google Play-Dienste; die Bilder werden laut Google auf
+  dem Gerät verarbeitet. OfficeDrax selbst braucht dafür keine Kamera-Berechtigung.
 - Unterschriften liegen im privaten App-Speicher und verlassen das Gerät nicht.
 
 ## Warum die Kompatibilität hoch ist
@@ -189,3 +205,8 @@ offizielles ONLYOFFICE-Produkt und steht in keiner Verbindung zu Ascensio System
 Rechtschreibprüfung: Die Hunspell-Wörterbücher werden beim Bauen aus npm geladen
 (`scripts/dictionaries.mjs`). Deutsch: igerman98, © Björn Jacke, GPL-2.0 oder GPL-3.0. Englisch: SCOWL,
 MIT/BSD. Die Lizenztexte liegen in der App neben den Wörterbüchern.
+
+Vorlesen: [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) mit der Stimme Supertonic 3
+(© Supertone Inc., Modell unter OpenRAIL-M; wird von der App direkt aus dem Release von sherpa-onnx
+geladen). Geschützte PDFs: [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache-2.0).
+Scannen: ML Kit Document Scanner (Google, nicht quelloffen).

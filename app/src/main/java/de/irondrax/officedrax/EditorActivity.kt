@@ -55,6 +55,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.Snackbar
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -83,6 +84,11 @@ class EditorActivity : AppCompatActivity() {
         /** Automatische Sicherung mit dieser Kennung wiederherstellen (siehe [RecoveryStore]). */
         const val EXTRA_RECOVERY = "de.irondrax.officedrax.RECOVERY"
 
+        /** Zusammen mit [EXTRA_RECOVERY]: keine Sicherung nach Absturz, sondern Scan oder ältere Version. */
+        const val EXTRA_ORIGIN = "de.irondrax.officedrax.ORIGIN"
+        const val ORIGIN_SCAN = "scan"
+        const val ORIGIN_VERSION = "version"
+
         private const val SNAPSHOT_CHECK_MS = 5_000L
         private const val SNAPSHOT_MIN_MS = 20_000L
         private const val SNAPSHOT_URGENT_MS = 120_000L
@@ -100,6 +106,9 @@ class EditorActivity : AppCompatActivity() {
 
         fun recoverIntent(context: Context, id: String): Intent =
             Intent(context, EditorActivity::class.java).putExtra(EXTRA_RECOVERY, id)
+
+        /** Neues, noch nicht gespeichertes Dokument aus dem [RecoveryStore] öffnen. */
+        fun copyIntent(context: Context, id: String, origin: String): Intent = recoverIntent(context, id).putExtra(EXTRA_ORIGIN, origin)
     }
 
     /** Eine vom Editor gelieferte Datei (Speichern, PDF, Download …). */
@@ -154,6 +163,9 @@ class EditorActivity : AppCompatActivity() {
     private var busy = false
     private var closeAfterSave = false
     private var rendererDead = false
+
+    /** Passwort des Dokuments: Beim Speichern wird die Datei damit wieder verschlüsselt. */
+    private var password: String? = null
     private var autotest: String? = null
     private var autotestStage = 0
     private var createdAt = 0L
@@ -191,6 +203,20 @@ class EditorActivity : AppCompatActivity() {
         }
 
     private val signatures by lazy { SignatureStore(this) }
+
+    /** Vorlesen: Leiste unten, Stimme laden, Markierung im Dokument. */
+    private val speech by lazy {
+        SpeechBar(
+            this, prefs, recoveryId,
+            title = { Formats.baseName(docName) },
+            language = { Locale.getDefault().language },
+            command = { action, index ->
+                if (!stopped || action != "follow") {
+                    sendCommand(JSONObject().put("cmd", "speech").put("action", action).put("index", index))
+                }
+            },
+        )
+    }
 
     /** Unterschrift aus einer Bilddatei (PNG, JPG, WebP …) importieren. */
     private val signatureImageLauncher =
@@ -262,6 +288,7 @@ class EditorActivity : AppCompatActivity() {
 
         createdAt = android.os.SystemClock.elapsedRealtime()
         autotest = intent.getStringExtra(EXTRA_AUTOTEST)
+        PDFBoxResourceLoader.init(applicationContext)
 
         fullscreenInfo = findViewById(R.id.fullscreenInfo)
         val root = findViewById<View>(R.id.root)
@@ -376,9 +403,10 @@ class EditorActivity : AppCompatActivity() {
             kind = k
             docUri = entry.uri?.let { Uri.parse(it) }
             docName = entry.name
-            dirty = true
+            // Eine nur angesehene ältere Version muss niemand speichern
+            dirty = state != null || intent.getStringExtra(EXTRA_ORIGIN) != ORIGIN_VERSION
             recoveredVia = if (state != null) "neustart" else "liste"
-            loadEditor(AppServer.Source.LocalFile(entry.file), Formats.baseName(entry.name) + "." + entry.ext)
+            openSource(AppServer.Source.LocalFile(entry.file), Formats.baseName(entry.name) + "." + entry.ext)
             return true
         }
         // Unter neuem Namen gespeichert und von Android neu aufgebaut: diese Datei statt der ursprünglichen
@@ -388,7 +416,7 @@ class EditorActivity : AppCompatActivity() {
         docUri = Uri.parse(uri)
         docName = name
         setViewOnly(name)
-        loadEditor(AppServer.Source.Content(Uri.parse(uri)), name)
+        openSource(AppServer.Source.Content(Uri.parse(uri)), name)
         return true
     }
 
@@ -427,6 +455,7 @@ class EditorActivity : AppCompatActivity() {
         stopped = false
         if (webViewPaused && ::webView.isInitialized && !rendererDead) webView.onResume()
         webViewPaused = false
+        if (opened) speech.follow()
     }
 
     override fun onResume() {
@@ -445,6 +474,7 @@ class EditorActivity : AppCompatActivity() {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
+        if (::webView.isInitialized) speech.release()
         if (recoveryId.isNotEmpty()) {
             File(cacheDir, "transfers/$recoveryId").deleteRecursively()
             RecoveryStore.live.remove(recoveryId)
@@ -466,6 +496,9 @@ class EditorActivity : AppCompatActivity() {
             } else if (autotest == "pages") {
                 docName = "Beispiel.pages"
                 "officedrax/test/sample.pages"
+            } else if (autotest == "locked") {
+                docName = "Beispiel.${kind.defaultExt}"
+                "officedrax/test/locked.${kind.defaultExt}"
             } else if (autotest == "variant") {
                 // Testet Varianten wie DOCM/XLTX/PPSX (Öffnen unter Grundendung, Speichern als OOXML).
                 val ext = when (kind) {
@@ -480,7 +513,8 @@ class EditorActivity : AppCompatActivity() {
                 "officedrax/templates/blank.${kind.defaultExt}"
             }
             setViewOnly(docName)
-            loadEditor(AppServer.Source.Asset(asset), docName)
+            if (autotest == "locked") openSource(AppServer.Source.Asset(asset), docName)
+            else loadEditor(AppServer.Source.Asset(asset), docName)
             return true
         }
 
@@ -510,7 +544,7 @@ class EditorActivity : AppCompatActivity() {
         docName = name
         persistPermission(uri)
         recents.touch(uri, name)
-        loadEditor(AppServer.Source.Content(uri), name)
+        openSource(AppServer.Source.Content(uri), name)
         return true
     }
 
@@ -539,6 +573,111 @@ class EditorActivity : AppCompatActivity() {
     } catch (_: Exception) {
         null
     }
+
+    /** Datei öffnen; ist sie mit einem Passwort geschützt, erst danach fragen und sie entsperren. */
+    private fun openSource(source: AppServer.Source, name: String) {
+        showOverlay(R.string.loading_document)
+        val ext = Formats.ext(name)
+        lifecycleScope.launch {
+            val copy = File(transferDir(), "locked-${System.nanoTime()}.bin")
+            val state = withContext(Dispatchers.IO) {
+                try {
+                    if (!DocLock.suspicious(ext) { server.open(source) }) return@withContext DocLock.State.OPEN
+                    (server.open(source) ?: return@withContext DocLock.State.OPEN).use { i -> copy.outputStream().use { i.copyTo(it) } }
+                    DocLock.state(copy, ext)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Schutzprüfung", e)
+                    DocLock.State.OPEN // nicht lesbar: der Editor meldet es
+                }
+            }
+            if (isFinishing || isDestroyed) return@launch
+            when (state) {
+                DocLock.State.OPEN -> {
+                    copy.delete()
+                    loadEditor(source, name)
+                }
+                DocLock.State.UNSUPPORTED -> {
+                    copy.delete()
+                    MaterialAlertDialogBuilder(this@EditorActivity)
+                        .setTitle(R.string.password_open_title)
+                        .setMessage(if (ext.startsWith("od")) R.string.password_unsupported_odf else R.string.password_unsupported)
+                        .setPositiveButton(R.string.ok) { _, _ -> finish() }
+                        .setCancelable(false)
+                        .show()
+                }
+                DocLock.State.LOCKED -> unlock(copy, name, ext)
+            }
+        }
+    }
+
+    private fun unlock(locked: File, name: String, ext: String) {
+        val plain = File(transferDir(), "offen-${System.nanoTime()}.bin")
+        fun attempt(pw: String, done: (Boolean?) -> Unit) {
+            lifecycleScope.launch {
+                val r = withContext(Dispatchers.Default) {
+                    try {
+                        Result.success(DocLock.unlock(locked, plain, ext, pw))
+                    } catch (e: Exception) {
+                        Result.failure(e)
+                    } catch (e: OutOfMemoryError) {
+                        Result.failure(e)
+                    }
+                }
+                if (isDestroyed) return@launch
+                r.onFailure {
+                    DiagLog.note("Entsperren fehlgeschlagen (.$ext)", it.toString(), privateNames())
+                    done(null)
+                    onHostEvent("openFailed", JSONObject().put("message", it.message ?: it.javaClass.simpleName))
+                }.onSuccess { ok ->
+                    done(ok)
+                    if (ok) {
+                        password = pw
+                        locked.delete()
+                        loadEditor(AppServer.Source.LocalFile(plain), name)
+                    }
+                }
+            }
+        }
+        if (autotest == "locked") {
+            attempt("test123") { Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST unlocked $it") }
+            return
+        }
+        fun ask() = PasswordDialog.ask(this, docName, onCancel = { finish() }) { pw, result ->
+            // Bei einem Fehler übernimmt dessen Meldung – das Eingabefenster schließt
+            attempt(pw) { result(it != false) }
+        }
+        // Excel schützt „nur lesen“-Dateien mit einem festen, allgemein bekannten Passwort
+        if (Formats.kindOfExt(ext) == DocKind.CELL) {
+            attempt(DocLock.EXCEL_DEFAULT) { if (it == false) ask() }
+        } else {
+            ask()
+        }
+    }
+
+    /** Passwort festlegen, ändern oder entfernen – wirkt ab dem nächsten Speichern. */
+    private fun choosePassword() {
+        if (!DocLock.canProtect(Formats.saveExtFor(Formats.ext(docName)))) {
+            MaterialAlertDialogBuilder(this).setTitle(R.string.password_set_title)
+                .setMessage(R.string.password_format).setPositiveButton(R.string.ok, null).show()
+            return
+        }
+        fun changed(pw: String?, message: Int) {
+            password = pw
+            dirty = true
+            markChanged()
+            updateUi()
+            snack(getString(message))
+        }
+        PasswordDialog.choose(
+            this,
+            onRemove = if (password == null) null else { { changed(null, R.string.password_removed) } },
+        ) { changed(it, R.string.password_saved) }
+    }
+
+    /** Soll diese Datei vom Editor verschlüsselt werden? Drucken und Exporte in andere Formate nicht. */
+    private fun needsLock(t: Transfer) = password != null && DocLock.canProtect(t.ext) &&
+        (t.ext != "pdf" || kind == DocKind.PDF) &&
+        t.purpose in setOf("save", "saveas", "pdf", "share", "download", "recovery")
 
     /** Lädt die Host-Seite, die den Editor startet und die Datei öffnet. */
     private fun loadEditor(source: AppServer.Source, fileName: String) {
@@ -905,6 +1044,7 @@ class EditorActivity : AppCompatActivity() {
                 updateUi()
             }
             "link" -> showLinkDialog(data)
+            "speechText" -> speech.onText(data)
             "history" -> {
                 canUndo = data.optBoolean("undo")
                 canRedo = data.optBoolean("redo")
@@ -1002,6 +1142,9 @@ class EditorActivity : AppCompatActivity() {
             .setTitle(R.string.save_as_title)
             .setItems(labels) { _, which ->
                 val ext = formats[which]
+                if (password != null && (!DocLock.canProtect(ext) || (ext == "pdf" && kind != DocKind.PDF))) {
+                    Toast.makeText(this, R.string.password_export, Toast.LENGTH_LONG).show()
+                }
                 if (ext == "pdf") requestExport("pdf", "pdf") else requestExport(ext, "saveas")
             }
             .setNegativeButton(R.string.cancel, null)
@@ -1023,6 +1166,32 @@ class EditorActivity : AppCompatActivity() {
 
     private fun onTransferComplete(t: Transfer) {
         Log.i(TAG, "Datei vom Editor: ${t.name} (${t.file.length()} Bytes, Zweck ${t.purpose})")
+        val pw = password
+        if (pw != null && needsLock(t)) {
+            lifecycleScope.launch {
+                val error = withContext(Dispatchers.Default) {
+                    try {
+                        DocLock.protect(t.file, t.ext, pw)
+                        null
+                    } catch (e: Exception) {
+                        e.toString()
+                    } catch (e: OutOfMemoryError) {
+                        e.toString()
+                    }
+                }
+                // Nie ungeschützt speichern, wenn ein Passwort gesetzt ist
+                if (error == null) deliver(t) else {
+                    DiagLog.note("Verschlüsseln fehlgeschlagen (.${t.ext})", error, privateNames())
+                    closeAfterSave = false
+                    onTransferFailed(t, getString(R.string.password_failed))
+                }
+            }
+            return
+        }
+        deliver(t)
+    }
+
+    private fun deliver(t: Transfer) {
         when (t.purpose) {
             "recovery" -> snapshotComplete(t)
             "save" -> lifecycleScope.launch { writeBack(t) }
@@ -1064,17 +1233,8 @@ class EditorActivity : AppCompatActivity() {
         Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
-    private fun writeToUri(uri: Uri, source: File, requireBackup: Boolean): SafeWrite.Result {
-        val result = SafeWrite.replace(
-            source,
-            File(transferDir(), "original-${System.nanoTime()}.bin"),
-            requireBackup,
-            { contentResolver.openInputStream(uri) },
-            listOf("wt", "rwt", "w").map { mode -> { contentResolver.openOutputStream(uri, mode) } },
-        )
-        if (result != SafeWrite.Result.OK) Log.w(TAG, "Schreiben nicht möglich: $result")
-        return result
-    }
+    private fun writeToUri(uri: Uri, source: File, requireBackup: Boolean): SafeWrite.Result =
+        DocWriter.replace(applicationContext, uri, docName, source, transferDir(), requireBackup)
 
     private fun onNativeSaved(uri: Uri, name: String, t: Transfer) {
         dirty = t.extra.optBoolean("dirty", false)
@@ -1193,6 +1353,17 @@ class EditorActivity : AppCompatActivity() {
             R.id.action_share -> requestExport(Formats.saveExtFor(Formats.ext(docName)), "share")
             R.id.action_print -> requestExport("pdf", "print")
             R.id.action_signature -> showSignatures()
+            R.id.action_speak -> if (opened) speech.toggle()
+            R.id.action_password -> if (opened) choosePassword()
+            R.id.action_versions -> docUri?.let { uri ->
+                VersionDialog(this, uri, docName, unsaved = dirty) {
+                    // Zurückgesetzte Datei frisch laden
+                    dirty = false
+                    recovery.remove(recoveryId)
+                    startActivity(openIntent(this, uri))
+                    finish()
+                }.show()
+            }
             R.id.action_find -> if (opened) sendCommand(JSONObject().put("cmd", "find"))
             R.id.action_undo -> if (opened) sendCommand(JSONObject().put("cmd", "undo"))
             R.id.action_redo -> if (opened) sendCommand(JSONObject().put("cmd", "redo"))
@@ -1302,17 +1473,25 @@ class EditorActivity : AppCompatActivity() {
             }
         }
         menu.findItem(R.id.action_signature)?.isVisible = isPdf
+        // Tabellen liest niemand am Stück vor
+        menu.findItem(R.id.action_speak)?.isVisible = kind != DocKind.CELL
+        menu.findItem(R.id.action_password)?.apply {
+            isVisible = !viewOnly
+            setTitle(if (password == null) R.string.action_password else R.string.action_password_change)
+        }
+        menu.findItem(R.id.action_versions)?.isVisible = docUri != null && !viewOnly
         // Bei PDFs ist „Speichern“ schon PDF – die PDF-Export-Einträge wären doppelt.
         menu.findItem(R.id.action_export_pdf)?.isVisible = !isPdf
         menu.findItem(R.id.action_share_pdf)?.isVisible = !isPdf
         val enabled = opened && !busy
         for (itemId in intArrayOf(
             R.id.action_save, R.id.action_save_as, R.id.action_export_pdf, R.id.action_share_pdf,
-            R.id.action_share, R.id.action_print, R.id.action_read_mode,
+            R.id.action_share, R.id.action_print, R.id.action_read_mode, R.id.action_speak, R.id.action_versions,
         )) {
             menu.findItem(itemId)?.isEnabled = enabled
         }
         menu.findItem(R.id.action_signature)?.isEnabled = enabled && !readOnly
+        menu.findItem(R.id.action_password)?.isEnabled = enabled && !readOnly
     }
 
     private fun setBusy(value: Boolean) {
@@ -1401,7 +1580,11 @@ class EditorActivity : AppCompatActivity() {
      */
     private fun autotestNext() {
         if (autotest == null && recoveredVia != null) {
-            snack(getString(R.string.recovery_done))
+            when (intent.getStringExtra(EXTRA_ORIGIN)) {
+                ORIGIN_SCAN -> snack(getString(R.string.scan_done))
+                ORIGIN_VERSION -> snack(getString(R.string.versions_viewing))
+                else -> snack(getString(R.string.recovery_done))
+            }
             return
         }
         if (autotest == null || autotestStage != 0) return
@@ -1485,7 +1668,23 @@ class EditorActivity : AppCompatActivity() {
             -1
         }
         Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST ${t.id} name=${t.name} bytes=${t.file.length()} magic=$magic smask=$smask")
-        t.file.delete()
+        if (autotest == "locked") {
+            // Wieder verschlüsseln und mit dem Passwort öffnen – wie beim Speichern
+            val ext = t.ext
+            lifecycleScope.launch(Dispatchers.IO) {
+                if (needsLock(Transfer(t.id, t.name, t.mime, "save", t.extra, t.file))) {
+                    val plain = File(transferDir(), "test-plain.bin")
+                    val r = runCatching {
+                        DocLock.protect(t.file, ext, password!!)
+                        "state=${DocLock.state(t.file, ext)} wrong=${DocLock.unlock(t.file, plain, ext, "x")} right=${DocLock.unlock(t.file, plain, ext, password!!)}"
+                    }.getOrElse { it.toString() }
+                    Log.i(TEST_TAG, "OFFICEDRAX_AUTOTEST relocked $ext $r bytes=${plain.length()}")
+                }
+                t.file.delete()
+            }
+        } else {
+            t.file.delete()
+        }
         when (autotestStage) {
             1 -> {
                 autotestStage = 2

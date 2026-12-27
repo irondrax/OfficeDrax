@@ -44,7 +44,7 @@ check_offer "ZIP-Archiv (darf nicht)" no /Download/Archiv.zip application/zip
 check_offer "Bild (darf nicht)" no /DCIM/Foto.jpg image/jpeg
 # Fall = Art:Quelle  (new = leere Vorlage, fixture = Testdatei mit Inhalt)
 # Letzter Fall: Design „AMOLED + Mobilansicht“ (bleibt danach gesetzt, daher zuletzt).
-for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:pages WORD:fixture:AMOLED:MOBILE; do
+for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture WORD:variant CELL:variant SLIDE:variant PDF:fixture WORD:locked PDF:locked WORD:pages WORD:fixture:AMOLED:MOBILE; do
   KIND=${CASE%%:*}
   rest=${CASE#*:}
   MODE=${rest%%:*}
@@ -182,6 +182,13 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     if [ -z "$itype" ]; then echo "Tastatur verbindet sich nach dem Tippen nicht ($TAG)"; status=1
     elif [ $(( 0x$itype & 0x7000 )) -ne 0 ]; then echo "Großschreibung der Tastatur noch an ($TAG)"; status=1; fi
   fi
+  if [ "$MODE" = locked ]; then
+    # Geschützte Datei öffnen und beim Speichern wieder verschlüsseln
+    lock=$(echo "$log" | grep "relocked" | tail -1)
+    echo "CHECK $TAG $(echo "$log" | grep -o "unlocked [a-z]*" | head -1), ${lock#*AUTOTEST }"
+    if ! echo "$log" | grep -q "unlocked true"; then echo "Geschützte Datei nicht entsperrt ($TAG)"; status=1; fi
+    if ! echo "$lock" | grep -q "state=LOCKED wrong=false right=true"; then echo "Gespeicherte Datei nicht geschützt ($TAG)"; status=1; fi
+  fi
   if [ "$MODE" = pages ]; then
     # Pages wird in Word übersetzt und schreibgeschützt angezeigt.
     echo "CHECK $TAG $(echo "$log" | grep -o "converted [a-z]*" | head -1)"
@@ -202,6 +209,24 @@ for CASE in WORD:new CELL:new SLIDE:new WORD:fixture CELL:fixture SLIDE:fixture 
     echo "CHECK $TAG mobilansicht=$(echo "$log" | grep "state-after" | grep -o 'mobileView\\":[a-z]*' | head -1)"
   fi
 done
+
+# Vorlesen: Stimme laden, auspacken, zwei Sätze sprechen (Dienst und Benachrichtigung inklusive).
+adb shell am force-stop $PKG
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.TEST_SPEECH true >/dev/null
+speech=""
+for i in $(seq 1 120); do
+  sleep 3
+  speech=$(adb logcat -d -s OfficeDraxTest:* | grep -E "OFFICEDRAX_SPEECH (ENDE|Failed)" | tail -1)
+  [ -n "$speech" ] && break
+  adb shell pidof $PKG >/dev/null || break
+done
+adb logcat -d -s OfficeDraxTest:* | grep OFFICEDRAX_SPEECH
+echo "CHECK vorlesen: ${speech#*OFFICEDRAX_SPEECH }"
+if ! echo "$speech" | grep -q "ENDE satz=1 fehler=null.*rate=44100"; then
+  echo "Vorlesen funktioniert nicht"; status=1
+  adb logcat -d | grep -E "AndroidRuntime|sherpa|DEBUG|FATAL|Vorlesen|SpeechService" | tail -60
+fi
 
 # Updater: neueste Version im (privaten) Repository finden und Download-Link auflösen.
 if [ -n "${UPDATE_TOKEN:-}" ]; then
@@ -303,6 +328,17 @@ adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 4
 adb exec-out screencap -p > "$OUT/home.png"
 
+# Ordner-Ansicht (leer öffnet sie die Ordnerauswahl des Systems – das Bild zeigt, was der Nutzer sieht)
+adb shell am force-stop $PKG
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity --ez $PKG.TEST_FOLDERS true >/dev/null
+sleep 6
+adb exec-out screencap -p > "$OUT/folders-picker.png"
+adb shell input keyevent KEYCODE_BACK; sleep 3
+adb exec-out screencap -p > "$OUT/folders.png"
+if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG/.FolderActivity" && ! adb logcat -d | grep -q "FATAL EXCEPTION"; then echo "CHECK ordner ok"
+else echo "Ordner-Ansicht nicht aktiv"; status=1; adb logcat -d | grep -A15 "FATAL EXCEPTION" | head -40; fi
+
 # Startseite mit geöffnetem Design-Dialog (Bildschirmfoto fürs Log).
 adb shell am force-stop $PKG
 adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_DESIGN true >/dev/null
@@ -316,4 +352,11 @@ adb shell am start -W -n $PKG/.MainActivity --ez $PKG.SHOW_SETTINGS true >/dev/n
 sleep 4
 adb exec-out screencap -p > "$OUT/settings-sheet.png"
 if adb shell dumpsys activity activities | grep -qE "Resumed[A-Za-z]*:? .*$PKG"; then echo "CHECK settings-sheet ok"; else echo "Startseite mit Einstellungen nicht aktiv"; status=1; fi
+
+# Von Hand gestarteter Lauf: neue Ansichten zusätzlich ins Log (die Artefakte sind nicht überall abrufbar)
+if [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then
+  for shot in home folders settings-sheet; do
+    echo "BILD $shot ANFANG"; base64 "$OUT/$shot.png"; echo "BILD $shot ENDE"
+  done
+fi
 exit $status

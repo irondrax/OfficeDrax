@@ -35,4 +35,18 @@ class Prefs(context: Context) {
     var defaultCardDismissed: Boolean
         get() = sp.getBoolean("default_card_dismissed", false)
         set(value) = sp.edit().putBoolean("default_card_dismissed", value).apply()
+
+    /** Vor dem Überschreiben die bisherige Fassung aufheben („Ältere Versionen“). */
+    var keepVersions: Boolean
+        get() = sp.getBoolean("keep_versions", true)
+        set(value) = sp.edit().putBoolean("keep_versions", value).apply()
+
+    /** Stimme zum Vorlesen (0–9, siehe VoiceStore; Vorgabe 5 = Männerstimme 1) und Tempo. */
+    var voice: Int
+        get() = sp.getInt("voice", 5).coerceIn(0, VoiceStore.VOICES - 1)
+        set(value) = sp.edit().putInt("voice", value).apply()
+
+    var voiceSpeed: Float
+        get() = sp.getFloat("voice_speed", 1f).coerceIn(0.5f, 2f)
+        set(value) = sp.edit().putFloat("voice_speed", value).apply()
 }

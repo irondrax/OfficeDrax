@@ -110,7 +110,7 @@
     <string name="save_as_title">Speichern unter – Format wählen</string>
 
 
-    <string name="about_text">OfficeDrax %1$s\n\nWord-, Excel- und PowerPoint-Dateien (DOCX, XLSX, PPTX sowie DOC, ODT, RTF, TXT, XLS, ODS, CSV, PPT, ODP) anzeigen und bearbeiten, PDFs markieren, beschriften und unterschreiben, Apple-Pages-Dateien ansehen – komplett offline auf dem Gerät.\n\nDie Bearbeitung basiert auf den quelloffenen ONLYOFFICE-Editoren (sdkjs und web-apps, © Ascensio System SIA, AGPL-3.0) in der serverlosen Fassung des Projekts ranuts/document (AGPL-3.0) mit dem WebAssembly-Konverter x2t (cryptpad/onlyoffice-x2t-wasm). ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein offizielles ONLYOFFICE-Produkt.\n\nOfficeDrax steht ebenfalls unter der AGPL-3.0. Quellcode: github.com/irondrax/OfficeDrax</string>
+    <string name="about_text">OfficeDrax %1$s\n\nWord-, Excel- und PowerPoint-Dateien (DOCX, XLSX, PPTX sowie DOC, ODT, RTF, TXT, XLS, ODS, CSV, PPT, ODP) anzeigen und bearbeiten, PDFs markieren, beschriften und unterschreiben, Apple-Pages-Dateien ansehen – komplett offline auf dem Gerät.\n\nDie Bearbeitung basiert auf den quelloffenen ONLYOFFICE-Editoren (sdkjs und web-apps, © Ascensio System SIA, AGPL-3.0) in der serverlosen Fassung des Projekts ranuts/document (AGPL-3.0) mit dem WebAssembly-Konverter x2t (cryptpad/onlyoffice-x2t-wasm). Vorlesen: sherpa-onnx (Apache-2.0) mit der Stimme Supertonic 3 (© Supertone Inc., OpenRAIL-M). Geschützte PDFs: PdfBox-Android (Apache-2.0). Scannen: ML Kit von Google. ONLYOFFICE ist eine Marke der Ascensio System SIA; OfficeDrax ist kein offizielles ONLYOFFICE-Produkt.\n\nOfficeDrax steht ebenfalls unter der AGPL-3.0. Quellcode: github.com/irondrax/OfficeDrax</string>
     <string name="pages_view_only">Pages-Datei – nur Ansicht. Mit „Speichern“ als Word oder PDF sichern.</string>
     <!-- Einstellungen, Strukturen, Mobilansicht -->
     <string name="settings_title">Einstellungen</string>
@@ -194,4 +194,89 @@
     <string name="signature_inserted">Unterschrift eingefügt – ziehen zum Verschieben, an den Ecken vergrößern.</string>
     <string name="signature_import_failed">Das Bild konnte nicht gelesen werden.</string>
     <string name="signature_empty_drawing">Bitte zuerst unterschreiben.</string>
+
+    <!-- Scannen -->
+    <string name="scan_title">Scannen</string>
+    <string name="scan_name">Scan %1$s</string>
+    <string name="scan_done">Scan fertig – mit „Speichern“ an einem Ort deiner Wahl ablegen</string>
+    <string name="scan_failed">Der Scan konnte nicht übernommen werden.</string>
+    <string name="scan_unavailable">Der Scanner ist nicht verfügbar. Er braucht die Google Play-Dienste und lädt beim ersten Mal ein kleines Modul – bitte mit Internet noch einmal versuchen.</string>
+
+    <!-- Favoriten und Ordner -->
+    <string name="favorite_add">Zu Favoriten</string>
+    <string name="favorite_remove">Aus Favoriten entfernen</string>
+    <string name="folders_title">Ordner</string>
+    <string name="folders_add">Ordner hinzufügen</string>
+    <string name="folders_none">Noch kein Ordner hinzugefügt.\nWähle einen Ordner auf dem Handy oder in der Cloud, um seine Dokumente hier zu sehen.</string>
+    <string name="folders_empty">Keine Dokumente in diesem Ordner.</string>
+    <string name="folders_unavailable">Der Ordner ist nicht erreichbar. Er wurde verschoben oder gelöscht, oder der Zugriff wurde entzogen.</string>
+    <string name="folders_no_picker">Auf diesem Gerät gibt es keine Ordnerauswahl.</string>
+    <string name="action_back">Zurück</string>
+
+    <!-- Ältere Versionen -->
+    <string name="versions_title">Ältere Versionen</string>
+    <string name="versions_empty">Noch keine älteren Versionen. OfficeDrax hebt ab jetzt bei jedem Speichern die bisherige Fassung auf.</string>
+    <string name="versions_item">Bis %1$s  ·  %2$s</string>
+    <string name="versions_from">Version bis %1$s</string>
+    <string name="versions_text">„Ansehen“ öffnet diese Version als Kopie. „Wiederherstellen“ setzt die Datei auf diesen Stand zurück; die jetzige Fassung bleibt als ältere Version erhalten.</string>
+    <string name="versions_text_unsaved">„Ansehen“ öffnet diese Version als Kopie. „Wiederherstellen“ setzt die Datei auf diesen Stand zurück.\n\nAchtung: Deine noch nicht gespeicherten Änderungen gehen beim Wiederherstellen verloren.</string>
+    <string name="versions_view">Ansehen</string>
+    <string name="versions_viewing">Ältere Version (Kopie) – das Original bleibt unverändert</string>
+    <string name="versions_restored">Version wiederhergestellt</string>
+    <string name="versions_no_access">Die Datei konnte nicht zurückgesetzt werden (kein Schreibzugriff). Öffne die Version mit „Ansehen“ und speichere sie neu.</string>
+    <string name="settings_section_docs">Dokumente</string>
+    <string name="settings_versions">Ältere Versionen aufheben</string>
+    <string name="settings_versions_hint">Bis zu 20 je Dokument, zusammen höchstens 300 MB, nur auf diesem Gerät.</string>
+    <string name="settings_versions_clear">Ältere Versionen löschen</string>
+    <string name="settings_versions_clear_text">Alle aufgehobenen älteren Versionen werden endgültig gelöscht. Deine Dokumente bleiben unverändert.</string>
+
+    <!-- Passwortschutz -->
+    <string name="password">Passwort</string>
+    <string name="password_open_title">Passwort erforderlich</string>
+    <string name="password_open_text">„%1$s“ ist geschützt.</string>
+    <string name="password_wrong">Falsches Passwort</string>
+    <string name="password_unsupported">Diese Datei im alten Format (DOC, XLS, PPT) ist mit einem Passwort geschützt. OfficeDrax kann nur geschützte DOCX-, XLSX-, PPTX- und PDF-Dateien öffnen. Speichere sie am PC im neuen Format.</string>
+    <string name="password_unsupported_odf">Diese OpenDocument-Datei ist mit einem Passwort geschützt. OfficeDrax kann nur geschützte DOCX-, XLSX-, PPTX- und PDF-Dateien öffnen.</string>
+    <string name="action_password">Mit Passwort schützen</string>
+    <string name="action_password_change">Passwort ändern</string>
+    <string name="password_set_title">Mit Passwort schützen</string>
+    <string name="password_change_title">Passwort ändern</string>
+    <string name="password_set_text">Gilt ab dem nächsten Speichern. Ohne das Passwort lässt sich die Datei nicht mehr öffnen – niemand kann es zurücksetzen.</string>
+    <string name="password_new">Neues Passwort</string>
+    <string name="password_repeat">Passwort wiederholen</string>
+    <string name="password_empty">Bitte ein Passwort eingeben</string>
+    <string name="password_mismatch">Die Passwörter stimmen nicht überein</string>
+    <string name="password_remove">Entfernen</string>
+    <string name="password_saved">Passwort gesetzt – jetzt speichern</string>
+    <string name="password_removed">Passwort entfernt – jetzt speichern</string>
+    <string name="password_format">Dieses Format kann nicht mit einem Passwort gesichert werden. Speichere das Dokument zuerst als DOCX, XLSX, PPTX oder PDF.</string>
+    <string name="password_export">Achtung: Diese Kopie wird ohne Passwort gespeichert.</string>
+    <string name="password_failed">Verschlüsseln nicht möglich – es wurde nichts gespeichert</string>
+
+    <!-- Vorlesen -->
+    <string name="action_speak">Vorlesen</string>
+    <string name="speak_play">Weiterlesen</string>
+    <string name="speak_pause">Pause</string>
+    <string name="speak_previous">Absatz zurück</string>
+    <string name="speak_next">Absatz vor</string>
+    <string name="speak_stop">Vorlesen beenden</string>
+    <string name="speak_preparing">Einen Moment …</string>
+    <string name="speak_position">Absatz %1$d von %2$d</string>
+    <string name="speak_no_text">Hier gibt es keinen Text zum Vorlesen (z. B. eingescannte Seiten).</string>
+    <string name="speak_failed">Vorlesen nicht möglich: %1$s</string>
+    <string name="speak_speed">Tempo</string>
+    <string name="speak_speed_value">%1$s×</string>
+    <string name="speak_voice">Stimme</string>
+    <string name="voice_female">Frauenstimme %1$d</string>
+    <string name="voice_male">Männerstimme %1$d</string>
+    <string name="voice_title">Stimme zum Vorlesen</string>
+    <string name="voice_text">Für eine natürliche Stimme lädt OfficeDrax einmalig %1$s herunter, am besten im WLAN. Danach funktioniert das Vorlesen ohne Internet – deine Texte verlassen das Handy nicht.</string>
+    <string name="voice_load">Herunterladen</string>
+    <string name="voice_loading">Stimme wird geladen …</string>
+    <string name="voice_unpacking">Stimme wird eingerichtet …</string>
+    <string name="voice_failed">Die Stimme konnte nicht geladen werden: %1$s</string>
+    <string name="voice_retry">Erneut versuchen</string>
+    <string name="voice_no_space">Nicht genug freier Speicher (etwa 330 MB nötig)</string>
+    <string name="settings_voice_delete">Stimme zum Vorlesen löschen</string>
+    <string name="settings_voice_delete_text">Beim nächsten Vorlesen wird sie wieder heruntergeladen.</string>
 </resources>

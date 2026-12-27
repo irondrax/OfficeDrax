@@ -19,6 +19,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -39,6 +40,9 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.snackbar.Snackbar
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -58,6 +62,10 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TEST_DELTA = "de.irondrax.officedrax.TEST_DELTA"
         /** Nur für den CI-Test: vorhandene Sicherung ohne Nachfrage öffnen. */
         const val EXTRA_TEST_RECOVERY = "de.irondrax.officedrax.TEST_RECOVERY"
+        /** Nur für den CI-Test: Stimme laden, zwei Sätze vorlesen und das Ergebnis loggen. */
+        const val EXTRA_TEST_SPEECH = "de.irondrax.officedrax.TEST_SPEECH"
+        /** Nur für den CI-Test: Ordner-Ansicht öffnen. */
+        const val EXTRA_TEST_FOLDERS = "de.irondrax.officedrax.TEST_FOLDERS"
     }
 
     private lateinit var prefs: Prefs
@@ -93,6 +101,49 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) {
             persistPermission(uri)
             startActivity(EditorActivity.openIntent(this, uri))
+        }
+    }
+
+    /** Ergebnis des Scanners (Google Play-Dienste): fertiges PDF. */
+    private val scanLauncher =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            val pdf = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf
+            if (result.resultCode == RESULT_OK && pdf != null) openScan(pdf.uri)
+        }
+
+    /** Papier mit der Kamera erfassen: Ränder erkennen, geraderücken, mehrere Seiten → PDF. */
+    private fun scanDocument() {
+        val options = GmsDocumentScannerOptions.Builder()
+            .setGalleryImportAllowed(true)
+            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            .build()
+        GmsDocumentScanning.getClient(options).getStartScanIntent(this)
+            .addOnSuccessListener { scanLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+            .addOnFailureListener { e ->
+                DiagLog.note("Scanner nicht gestartet", e.toString())
+                snack(getString(R.string.scan_unavailable))
+            }
+    }
+
+    /** Der Scan öffnet sich als neues, noch nicht gespeichertes PDF. */
+    private fun openScan(uri: Uri) {
+        val id = java.util.UUID.randomUUID().toString()
+        // Sofort als „offen“ merken, sonst bietet die Startseite den Scan zum Wiederherstellen an
+        RecoveryStore.live.add(id)
+        lifecycleScope.launch {
+            val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT).format(java.util.Date())
+            val ok = withContext(Dispatchers.IO) {
+                val tmp = java.io.File(cacheDir, "scan-$id.pdf")
+                runCatching { contentResolver.openInputStream(uri)!!.use { i -> tmp.outputStream().use { i.copyTo(it) } } }.isSuccess &&
+                    RecoveryStore.of(this@MainActivity).put(id, getString(R.string.scan_name, stamp) + ".pdf", null, "pdf", tmp)
+            }
+            if (ok) {
+                startActivity(EditorActivity.copyIntent(this@MainActivity, id, EditorActivity.ORIGIN_SCAN))
+            } else {
+                RecoveryStore.live.remove(id)
+                snack(getString(R.string.scan_failed))
+            }
         }
     }
 
@@ -143,6 +194,11 @@ class MainActivity : AppCompatActivity() {
         setupNewCard(R.id.newCell, DocKind.CELL)
         setupNewCard(R.id.newSlide, DocKind.SLIDE)
         setupNewCard(R.id.newPdf, DocKind.PDF)
+
+        findViewById<MaterialButton>(R.id.scanButton).setOnClickListener { scanDocument() }
+        findViewById<MaterialButton>(R.id.foldersButton).setOnClickListener {
+            startActivity(Intent(this, FolderActivity::class.java))
+        }
 
         emptyText = findViewById(R.id.emptyText)
         adapter = RecentAdapter()
@@ -494,7 +550,8 @@ class MainActivity : AppCompatActivity() {
             if (readable) {
                 startActivity(EditorActivity.openIntent(this@MainActivity, uri))
             } else {
-                recents.remove(doc.uri)
+                // Favoriten bleiben (z. B. Cloud-Datei, gerade ohne Netz)
+                if (!doc.pinned) recents.remove(doc.uri)
                 refresh()
                 MaterialAlertDialogBuilder(this@MainActivity)
                     .setTitle(doc.name)
@@ -522,15 +579,24 @@ class MainActivity : AppCompatActivity() {
     private fun showRecentMenu(anchor: View, doc: RecentDoc) {
         val popup = PopupMenu(anchor.context, anchor)
         popup.menu.add(0, 1, 0, R.string.recent_share)
-        popup.menu.add(0, 2, 1, R.string.recent_remove)
+        popup.menu.add(0, 3, 1, if (doc.pinned) R.string.favorite_remove else R.string.favorite_add)
+        popup.menu.add(0, 4, 2, R.string.versions_title)
+        popup.menu.add(0, 2, 3, R.string.recent_remove)
         popup.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> shareRecent(doc)
                 2 -> removeRecent(doc)
+                3 -> togglePin(doc)
+                4 -> VersionDialog(this, Uri.parse(doc.uri), doc.name) { refresh() }.show()
             }
             true
         }
         popup.show()
+    }
+
+    private fun togglePin(doc: RecentDoc) {
+        recents.pin(doc, !doc.pinned)
+        refresh()
     }
 
     private fun shareRecent(doc: RecentDoc) {
@@ -611,6 +677,14 @@ class MainActivity : AppCompatActivity() {
 
     /** Beim Start höchstens alle 12 Stunden still nachsehen; bei neuer Version ein Hinweis. */
     private fun autoCheckUpdates() {
+        if (intent.getBooleanExtra(EXTRA_TEST_FOLDERS, false)) {
+            startActivity(Intent(this, FolderActivity::class.java))
+            return
+        }
+        if (intent.getBooleanExtra(EXTRA_TEST_SPEECH, false)) {
+            testSpeech()
+            return
+        }
         if (intent.getBooleanExtra(EXTRA_TEST_DELTA, false)) {
             lifecycleScope.launch(Dispatchers.IO) {
                 val patch = java.io.File(getExternalFilesDir(null), "delta-test.odpatch")
@@ -652,6 +726,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** CI: Stimme herunterladen, auspacken und zwei Sätze (Deutsch, Englisch) sprechen. */
+    private fun testSpeech() {
+        VoiceStore.start(this)
+        lifecycleScope.launch {
+            var step = ""
+            VoiceStore.state.collect { s ->
+                if (s.javaClass.simpleName != step) {
+                    step = s.javaClass.simpleName
+                    Log.i("OfficeDraxTest", "OFFICEDRAX_SPEECH $step ${(s as? VoiceStore.State.Failed)?.message ?: ""}")
+                    if (s is VoiceStore.State.Ready) {
+                        val chunks = SpeechText.chunks(listOf("Guten Morgen, das ist ein Test.", "And this is the second one."), "de")
+                        Speaker.start(this@MainActivity, "test", "Test", chunks, 0, prefs.voice, 1f)
+                        SpeechService.start(this@MainActivity)
+                    }
+                }
+            }
+        }
+        lifecycleScope.launch {
+            var last = -1
+            Speaker.state.collect { s ->
+                if (s.paragraph != last && !s.waiting) {
+                    last = s.paragraph
+                    Log.i("OfficeDraxTest", "OFFICEDRAX_SPEECH satz=${s.paragraph} ${Speaker.stats}")
+                }
+                if (s.finished || s.error != null) {
+                    Log.i("OfficeDraxTest", "OFFICEDRAX_SPEECH ENDE satz=${s.paragraph} fehler=${s.error} ${Speaker.stats}")
+                    Speaker.stop()
+                }
+            }
+        }
+    }
+
     private fun showAbout() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.menu_about)
@@ -678,6 +784,7 @@ class MainActivity : AppCompatActivity() {
             val iconBox: View = view.findViewById(R.id.recentIconBox)
             val name: TextView = view.findViewById(R.id.recentName)
             val info: TextView = view.findViewById(R.id.recentInfo)
+            val star: ImageButton = view.findViewById(R.id.recentStar)
             val more: ImageButton = view.findViewById(R.id.recentMore)
         }
 
@@ -691,9 +798,12 @@ class MainActivity : AppCompatActivity() {
             val kind = Formats.kindOf(doc.name)
             holder.icon.setImageResource(kind?.icon ?: R.drawable.ic_kind_word)
             holder.name.text = doc.name
-            val time = DateUtils.getRelativeTimeSpanString(
+            // Favorit aus einem Ordner, der noch nie geöffnet wurde: keine Zeitangabe
+            val time = if (doc.lastOpened == 0L) "" else DateUtils.getRelativeTimeSpanString(
                 doc.lastOpened, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
             )
+            FolderActivity.paintStar(holder.star, doc.pinned)
+            holder.star.setOnClickListener { togglePin(doc) }
             val ext = Formats.ext(doc.name).uppercase()
             holder.info.text = listOf(ext, time.toString(), RecentStore.locationLabel(doc.authority))
                 .filter { it.isNotBlank() }.joinToString(" · ")

@@ -193,6 +193,7 @@
     if (kind !== 'pdf') installReplace();
     window.__officedraxState = vendorState;
     if (kind === 'pdf') installPdfForms();
+    installSpeech();
     if (kind === 'pdf') window.__officedraxInsertImage = insertPdfImage;
   }
 

@@ -32,6 +32,18 @@
     if (cur) paras.push(cur);
     return paras;
   }
+  /** Text einer PDF-Seite als Absätze (die Markierung danach mit removeSelection aufheben). */
+  function pdfPageLines(f, page) {
+    var lines = [];
+    try {
+      f.selectWholePage(page);
+      var doc = new DOMParser().parseFromString('<div>' + (f.copy() || '') + '</div>', 'text/html');
+      doc.querySelectorAll('p').forEach(function (p) {
+        lines.push(p.textContent || '');
+      });
+    } catch (e) {}
+    return reflow(lines);
+  }
   function pdfReaderFont(delta) {
     pdfFont = Math.max(12, Math.min(34, pdfFont + delta));
     try {
@@ -82,20 +94,12 @@
       if (!pdfReader || pdfReader.el !== el) return;
       var end = Math.min(n, i + 4);
       for (; i < end; i++) {
-        var lines = [];
-        try {
-          f.selectWholePage(i);
-          var html = f.copy();
-          var doc = new DOMParser().parseFromString('<div>' + (html || '') + '</div>', 'text/html');
-          doc.querySelectorAll('p').forEach(function (p) {
-            lines.push(p.textContent || '');
-          });
-        } catch (e) {}
+        var lines = pdfPageLines(f, i);
         var h = document.createElement('div');
         h.textContent = 'Seite ' + (i + 1);
         h.style.cssText = 'margin:22px 0 8px;font:600 12px -apple-system,Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#8a93a6;';
         body.appendChild(h);
-        reflow(lines).forEach(function (t) {
+        lines.forEach(function (t) {
           anyText = true;
           var pEl = document.createElement('p');
           pEl.textContent = t;
