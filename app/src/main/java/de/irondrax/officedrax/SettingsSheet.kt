@@ -1,5 +1,6 @@
 package de.irondrax.officedrax
 
+import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -130,6 +131,33 @@ class SettingsSheet(
             spellSwitch.toggle()
         }
 
+        // ---- Dokumente
+        root.addView(MaterialDivider(ctx).apply { setPadding(0, dp(8), 0, 0) })
+        header(R.string.settings_section_docs)
+        val versionSwitch = MaterialSwitch(ctx).apply {
+            isChecked = prefs.keepVersions
+            setOnCheckedChangeListener { _, checked -> prefs.keepVersions = checked }
+        }
+        row(R.drawable.ic_history, R.string.settings_versions, activity.getString(R.string.settings_versions_hint), versionSwitch) {
+            versionSwitch.toggle()
+        }
+        val versionBytes = VersionStore.of(activity).totalBytes()
+        if (versionBytes > 0) {
+            row(R.drawable.ic_delete, R.string.settings_versions_clear, Formatter.formatShortFileSize(activity, versionBytes)) {
+                dialog.dismiss()
+                confirmDelete(R.string.settings_versions_clear, R.string.settings_versions_clear_text) { VersionStore.of(activity).clear() }
+            }
+        }
+        if (VoiceStore.installed(activity)) {
+            row(R.drawable.ic_voice, R.string.settings_voice_delete, Formatter.formatShortFileSize(activity, VoiceStore.installedBytes(activity))) {
+                dialog.dismiss()
+                confirmDelete(R.string.settings_voice_delete, R.string.settings_voice_delete_text) {
+                    Speaker.stop()
+                    VoiceStore.delete(activity)
+                }
+            }
+        }
+
         // ---- App
         root.addView(MaterialDivider(ctx).apply { setPadding(0, dp(8), 0, 0) })
         header(R.string.settings_section_app)
@@ -157,6 +185,15 @@ class SettingsSheet(
         dialog.setContentView(androidx.core.widget.NestedScrollView(ctx).apply { addView(root) })
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.show()
+    }
+
+    private fun confirmDelete(title: Int, text: Int, action: () -> Unit) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton(R.string.diag_clear) { _, _ -> action() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun TextView.appearance(attr: Int) {

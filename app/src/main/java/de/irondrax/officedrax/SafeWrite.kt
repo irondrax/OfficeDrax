@@ -27,6 +27,7 @@ object SafeWrite {
     /**
      * [read] öffnet den alten Inhalt, [outputs] sind die Schreibwege in der Reihenfolge der Versuche.
      * [requireBackup] = false für frisch angelegte Dateien, in denen es nichts zu schützen gibt.
+     * [onReplaced] bekommt nach Erfolg den alten Inhalt (für „Ältere Versionen“).
      */
     fun replace(
         source: File,
@@ -34,6 +35,7 @@ object SafeWrite {
         requireBackup: Boolean,
         read: () -> InputStream?,
         outputs: List<() -> OutputStream?>,
+        onReplaced: ((File) -> Unit)? = null,
     ): Result {
         val saved = try {
             backup.parentFile?.mkdirs()
@@ -46,7 +48,10 @@ object SafeWrite {
         try {
             if (!saved && requireBackup) return Result.UNTOUCHED
             var touched = false
-            if (write(source, outputs) { touched = true }) return Result.OK
+            if (write(source, outputs) { touched = true }) {
+                if (saved) onReplaced?.invoke(backup)
+                return Result.OK
+            }
             if (!touched) return Result.UNTOUCHED
             return if (saved && write(backup, outputs) {}) Result.RESTORED else Result.BROKEN
         } finally {

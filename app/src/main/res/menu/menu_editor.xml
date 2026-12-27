@@ -18,6 +18,10 @@
         android:title="@string/action_find"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_speak"
+        android:title="@string/action_speak"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_save"
         android:icon="@drawable/ic_save"
         android:title="@string/action_save"
@@ -48,6 +52,15 @@
     <item
         android:id="@+id/action_print"
         android:title="@string/action_print"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_password"
+        android:title="@string/action_password"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_versions"
+        android:title="@string/versions_title"
+        android:visible="false"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_read_mode"

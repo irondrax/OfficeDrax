@@ -268,6 +268,12 @@
             if (lw && lw.__officedraxLink) lw.__officedraxLink(c.action);
           } catch (e) {}
           break;
+        case 'speech':
+          try {
+            var sw = vendorWindow();
+            if (sw && sw.__officedraxSpeech) sw.__officedraxSpeech(c.action, c.index);
+          } catch (e) {}
+          break;
         case 'repaint':
           try {
             var vw = vendorWindow();

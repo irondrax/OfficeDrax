@@ -107,13 +107,14 @@ class AppServer(private val context: Context) {
 
     private fun serveDoc(id: String): WebResourceResponse {
         val source = docs[id] ?: return status(404, "Not Found")
-        val stream: InputStream = when (source) {
-            is Source.Content -> context.contentResolver.openInputStream(source.uri)
-                ?: return status(404, "Not Found")
-            is Source.LocalFile -> FileInputStream(source.file)
-            is Source.Asset -> context.assets.open(source.path)
-        }
+        val stream = open(source) ?: return status(404, "Not Found")
         return ok("application/octet-stream", stream, mapOf("Cache-Control" to "no-store"))
+    }
+
+    fun open(source: Source): InputStream? = when (source) {
+        is Source.Content -> context.contentResolver.openInputStream(source.uri)
+        is Source.LocalFile -> FileInputStream(source.file)
+        is Source.Asset -> context.assets.open(source.path)
     }
 
     private fun openAsset(path: String): InputStream? = try {
