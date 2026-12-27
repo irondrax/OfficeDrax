@@ -1535,6 +1535,7 @@
         // Formularfelder: Textfeld mit Tastatur, Auswahlliste mit Liste, Kästchen ohne beides.
         var formField = kind === 'pdf' && !toolActive() ? pdfFieldAt(viewer(), s.start.clientX, s.start.clientY) : null;
         var wantKeyboard = formField ? formField.text : (kind !== 'cell' && kind !== 'pdf') || isDouble;
+        if (kind === 'pdf') finishPdfWord();
         setKeyboard(wantKeyboard);
         fire('pointerdown', s.start, s.target, 0);
         fire('pointerup', s.start, s.target, 0);

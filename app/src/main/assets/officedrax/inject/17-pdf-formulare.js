@@ -37,6 +37,15 @@
         AscPDF.CPDFDoc.prototype.IsEditFieldsMode = api.IsEditFieldsMode = function () {
           return designing && Asc.editor.canEdit();
         };
+        // Tippen: Die Engine meldet beim ersten Nachfragen nach neuem Text kurz „Schrift nicht bereit“ und
+        // verwirft dann die Eingabe – bei schnellem Schreiben das ganze Wort. Nachfragen genügt.
+        var textController = AscPDF.CPDFDoc.prototype.getTextController;
+        AscPDF.CPDFDoc.prototype.getTextController = function () {
+          var c = textController.call(this);
+          var f = this.activeForm;
+          if (!c && f && f.IsCanEditText && f.IsCanEditText()) c = textController.call(this);
+          return c;
+        };
         apply(doc);
         Common.NotificationCenter.on('pdf:mode-changed', function () {
           var now = pdfDesigning();
@@ -55,6 +64,14 @@
     window.addEventListener('resize', function () {
       setTimeout(showActiveField, 350);
     });
+  }
+
+  /** Angefangenes Wort der Tastatur ins bisherige Feld übernehmen, bevor ein anderes angetippt wird. */
+  function finishPdfWord() {
+    try {
+      var ctx = AscCommon.g_inputContext;
+      if (ctx.IsComposition) ctx.apiCompositeEnd();
+    } catch (e) {}
   }
 
   /** Ausfüllbares Feld an dieser Stelle: {field, text: Tastatur nötig, list: Auswahlliste zeigen} oder null. */
